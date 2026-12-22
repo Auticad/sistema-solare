@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Space, SPEEDS } from './render/space';
 import { toJd, toMs } from './engine/time';
 import { nearestPeak, nextPeak, showerOf, SHOWERS } from './engine/showers';
@@ -7,6 +7,8 @@ import { SCALES, load, loadPlace, save, savePlace, type Prefs } from './storage'
 import { Bodies } from './ui/Bodies';
 import { Compare } from './ui/Compare';
 import { Events } from './ui/Events';
+import { Panel, matches, plain, type Row } from './ui/Menu';
+import { eventSections } from './ui/eventList';
 import { Help } from './ui/Help';
 import { ShowersPanel, showerFromAbove } from './ui/Showers';
 import { Sky } from './ui/Sky';
@@ -42,6 +44,17 @@ function Controls({ space }: { space: Space }) {
   const setPlace = (p: Place) => { savePlace(p); setPlaceState(p); };
   useEffect(() => { space.hold = over !== null; return () => { space.hold = false; }; }, [over, space]);
   const openSky = (jd?: number) => { if (jd !== undefined) { space.setJd(jd); space.setSpeed(2); } else if (space.speed > 2) space.setSpeed(2); if (!space.playing) space.toggle(); setOver('cielo'); };
+  const [q, setQ] = useState(''), [seek, setSeek] = useState(0), [openBodies, setOpenBodies] = useState<string | null>(null), [openEvents, setOpenEvents] = useState<string | null>(null), [base, setBase] = useState(() => toJd(Date.now()));
+  const words = useMemo(() => plain(q).split(/\s+/).filter(Boolean), [q]), need = left === 'eventi' || words.length > 0;
+  const sections = useMemo(() => (need ? eventSections(space, place, base, (jd) => openSky(jd), (s, peak) => { const v = { ...space.prefs, shower: s.id }; save(v); space.setPrefs(v); showerFromAbove(space, peak); setShow(false); }) : []), [need, space, place, base]); // eslint-disable-line
+  /** Ricerca unica: prima i nomi che iniziano come il testo scritto, poi gli eventi, poi le corrispondenze parziali. */
+  const hits = useMemo(() => {
+    if (!words.length) return []; const s = words.join(' '), l: { r: Row; at: number }[] = [], close = (go: () => void) => () => { go(); if (!wide) setLeft(null); };
+    for (const b of space.bodies.values()) { const n = plain(b.name), type = b.moon ? `luna di ${space.bodies.get(b.moon.planet)!.name}` : b.kind; if (words.length > 1 ? matches(words, `${b.name} ${type}`) : n.includes(s)) l.push({ at: n === s ? 0 : n.startsWith(s) ? 1 : n.includes(` ${s}`) || n.includes(`/${s}`) ? 3 : 5, r: { key: b.id, title: b.name, detail: type, go: close(() => space.go(b.id)) } }); }
+    for (const x of sections) for (const r of [...x.rows, ...(x.more?.rows ?? [])]) if (matches(words, `${x.title} ${r.title}`)) l.push({ at: !r.go ? 6 : plain(r.title).startsWith(s) || plain(x.title).startsWith(s) ? 2 : 4, r: { ...r, key: x.id + r.key, title: r.title, detail: `${x.title}: ${r.detail}`, go: r.go && close(r.go) } });
+    return l.sort((a, b) => a.at - b.at);
+  }, [words, sections, space]); // eslint-disable-line
+  const search = () => { if (!left) setLeft('corpi'); if (!wide) setShow(false); setSeek((n) => n + 1); };
   const [toast, setToast] = useState('');
   useEffect(() => { if (!space.notice) return; setToast(space.notice); space.notice = ''; }, [space.notice, space]);
   useEffect(() => { if (!toast) return; const id = window.setTimeout(() => setToast(''), 4200); return () => window.clearTimeout(id); }, [toast]);
@@ -53,13 +66,14 @@ function Controls({ space }: { space: Space }) {
       if (wide) { const a = l?.right ?? 0, b = c?.left ?? W; space.setFree(a, top, b - a, foot - top); } else space.setFree(0, top, W, Math.min(foot, c?.top ?? foot) - top);
     };
     fit(); window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit);
-  }, [space, space.focus, left, show, card, data, wide, prefs.shower]);
+  }, [space, space.focus, left, openBodies, openEvents, show, card, data, wide, prefs.shower]);
 
+  const finder = useRef(search); finder.current = search;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement; if (el.closest('input, select, dialog, .full') || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key; if (k === ' ' && el.closest('button, summary')) return;
-      const act: Record<string, () => void> = { ' ': () => space.toggle(), ArrowLeft: () => space.nudge(0.09, 0), ArrowRight: () => space.nudge(-0.09, 0), ArrowUp: () => space.nudge(0, 0.07), ArrowDown: () => space.nudge(0, -0.07), '+': () => space.zoom(0.8), '-': () => space.zoom(1.25), '.': () => space.setSpeed(space.speed + 1), ',': () => space.setSpeed(space.speed - 1), Home: () => space.overview(), r: () => space.flip(), n: () => space.now() };
+      const act: Record<string, () => void> = { ' ': () => space.toggle(), ArrowLeft: () => space.nudge(0.09, 0), ArrowRight: () => space.nudge(-0.09, 0), ArrowUp: () => space.nudge(0, 0.07), ArrowDown: () => space.nudge(0, -0.07), '+': () => space.zoom(0.8), '-': () => space.zoom(1.25), '.': () => space.setSpeed(space.speed + 1), ',': () => space.setSpeed(space.speed - 1), Home: () => space.overview(), r: () => space.flip(), n: () => space.now(), '/': () => finder.current() };
       const f = act[k] ?? act[k.toLowerCase()]; if (f) { e.preventDefault(); f(); }
       else if (/^[0-9]$/.test(k)) { e.preventDefault(); space.go(['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'][+k]); }
     };
@@ -73,18 +87,20 @@ function Controls({ space }: { space: Space }) {
       <header>
         <h1>Sistema solare</h1>
         <div className="group">
-          <button className="btn" aria-expanded={left === 'corpi'} onClick={() => { setLeft(left === 'corpi' ? null : 'corpi'); if (!wide) setShow(false); }}>Corpi</button>
-          <button className="btn" aria-expanded={left === 'eventi'} onClick={() => { setLeft(left === 'eventi' ? null : 'eventi'); if (!wide) setShow(false); }}>Eventi</button>
+          <button className="btn" aria-expanded={left === 'corpi'} onClick={() => { setQ(''); setLeft(left === 'corpi' ? null : 'corpi'); if (!wide) setShow(false); }}>Corpi</button>
+          <button className="btn" aria-expanded={left === 'eventi'} onClick={() => { setQ(''); setLeft(left === 'eventi' ? null : 'eventi'); if (!wide) setShow(false); }}>Eventi</button>
           <button className="btn" onClick={() => setOver('confronto')}>Confronto</button>
           <button className="btn" onClick={() => openSky()}>Cielo</button>
           <button className="btn" aria-expanded={show} onClick={() => { setShow(!show); if (!wide) setList(false); }}>Mostra</button>
-          <button className="btn minor" onClick={() => space.overview()}>Vista generale</button>
+          <button className="btn minor" onClick={search}>Cerca</button>
+          <button className="btn minor" aria-label="Vista generale" onClick={() => space.overview()}>Vista<span className="long"> generale</span></button>
           <button className="btn minor" onClick={() => setHelp(true)}>Aiuto</button>
         </div>
       </header>
 
-      {left === 'eventi' && <Events space={space} place={place} onClose={() => setLeft(null)} onSky={(jd) => { if (!wide) setLeft(null); openSky(jd); }} onShower={(s, peak) => { set({ shower: s.id }); showerFromAbove(space, peak); if (!wide) setLeft(null); setShow(false); }} />}
-      {left === 'corpi' && <Bodies space={space} onPick={pick} onClose={() => setList(false)} />}
+      {left && <Panel label={left === 'corpi' ? 'Corpi celesti' : 'Eventi'} q={q} setQ={setQ} seek={seek} results={hits.slice(0, 60).map((h) => h.r)} total={hits.length} open={left === 'corpi' ? openBodies : openEvents} onClose={() => setLeft(null)}>
+        {left === 'corpi' ? <Bodies space={space} onPick={pick} open={openBodies} onOpen={setOpenBodies} /> : <Events space={space} sections={wide ? sections : sections.map((x) => ({ ...x, rows: x.rows.map((r) => ({ ...r, go: r.go && (() => { r.go!(); setLeft(null); }) })) }))} base={base} setBase={setBase} open={openEvents} onOpen={setOpenEvents} />}
+      </Panel>}
 
       <div className="side">
         {show && <section className="panel show" aria-label="Che cosa mostrare">

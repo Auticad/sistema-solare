@@ -32,16 +32,18 @@ async def main():
         await p.get_by_role('button', name='Pausa').click(); t = await p.evaluate(f'{S}.jd'); await p.wait_for_timeout(500)
         check('la pausa ferma il tempo', await p.evaluate(f'{S}.jd') == t)
 
-        await p.locator('.planet > button', has_text='Terra').click(); await land(p)
+        sec = lambda n: p.locator('.fold h3 button', has_text=n).click()
+        check('menu: solo le voci principali', await p.locator('.fold').count() == 5 and await p.locator('.fold.on').count() == 0)
+        await sec('Sole e pianeti'); await p.locator('.planet > button', has_text='Terra').click(); await land(p)
         check('scheda della Terra', '23,4°' in await p.locator('.card').inner_text())
         check('tempo rallentato da vicino', await p.evaluate(f'{S}.speed') == 3)
-        await p.get_by_label('Cerca un corpo').fill('iss'); await p.locator('.scroll button', has_text='ISS').first.click(); await land(p)
+        await p.get_by_label('Cerca corpi ed eventi').fill('iss'); await p.locator('.scroll button', has_text='ISS').first.click(); await land(p)
         text = await p.locator('.card').inner_text(); check('scheda della ISS con quota', 'Quota' in text and '4' in text.split('Quota')[1][:6], text.split('Quota')[1][:12].strip())
         await p.get_by_role('button', name="Vedi l'orbita").click(); await land(p)
-        await p.get_by_label('Cerca un corpo').fill('encelado'); await p.locator('.scroll button', has_text='Encelado').first.click(); await land(p)
+        await p.get_by_label('Cerca corpi ed eventi').fill('encelado'); await p.locator('.scroll button', has_text='Encelado').first.click(); await land(p)
         check('luna di Saturno', 'Luna di Saturno' in await p.locator('.card').inner_text())
         await p.get_by_role('button', name='Vai a Saturno').click(); await land(p); check('ritorno al pianeta', await p.evaluate(f'{S}.focus') == 'saturn')
-        await p.get_by_label('Cerca un corpo').fill('encke'); await p.locator('.scroll button', has_text='Encke').first.click(); await land(p)
+        await p.get_by_label('Cerca corpi ed eventi').fill('encke'); await p.locator('.scroll button', has_text='Encke').first.click(); await land(p)
         check('scheda della cometa', 'perielio' in (await p.locator('.card').inner_text()).lower())
 
         await p.get_by_role('button', name='Vista generale').click(); await land(p)
@@ -66,10 +68,10 @@ async def main():
         await p.get_by_role('button', name='Adesso').click(); await p.wait_for_timeout(200)
         # novità della 1.1
         eye = f"(() => {{ const s = {S}; return [s.focus, s.jd]; }})()"
-        await p.get_by_role('button', name='Eventi').click(); await p.locator('.evs button', has_text='totale, 2 agosto 2027').click(); await land(p)
+        await p.get_by_role('button', name='Eventi').click(); await sec('Eclissi di Sole'); await p.locator('.evs button', has_text='Totale, 2 agosto 2027').click(); await land(p)
         f, t = await p.evaluate(eye); check('eclissi del 2 agosto 2027', f == 'earth' and 2461619.8 < t < 2461620)
-        await p.locator('.evs button', has_text='Apophis').click(); await land(p); f, t = await p.evaluate(eye); check('passaggio di Apophis', f == 'a:99942' and 2462239 < t < 2462241 and 'Apophis' in await p.locator('.card').inner_text())
-        await p.locator('.evs button', has_text='Perseidi,').click(); await land(p); check('Perseidi: pannello e particelle', await p.locator('.pers').is_visible() and await p.evaluate(f'{S}.streamDots.visible'))
+        await sec('Asteroidi in avvicinamento'); await p.locator('.evs button', has_text='Apophis').click(); await land(p); f, t = await p.evaluate(eye); check('passaggio di Apophis', f == 'a:99942' and 2462239 < t < 2462241 and 'Apophis' in await p.locator('.card').inner_text())
+        await sec('Sciami di meteore'); await p.locator('.evs button', has_text='Perseidi,').click(); await land(p); check('Perseidi: pannello e particelle', await p.locator('.pers').is_visible() and await p.evaluate(f'{S}.streamDots.visible'))
         await p.locator('.pers').get_by_role('button', name='Da vicino').click(); await land(p); check('Perseidi: scie presso la Terra', await p.evaluate(f'{S}.streaks.visible'))
         await p.locator('.pers').get_by_role('button', name='Dal cielo di casa').click(); await p.wait_for_timeout(400); check('cielo: notte delle Perseidi', '2027' in await p.locator('.date').inner_text() and await p.get_by_label('Il cielo da casa').is_visible())
         await p.get_by_label('Luogo').select_option('Palermo'); check('cielo: cambio di città', 'Palermo' in await p.locator('.sky2 h2').inner_text())
@@ -82,10 +84,17 @@ async def main():
         for n in ('Quadrantidi', 'Geminidi'):
             await p.locator('.evs button', has_text=n + ',').click(); await land(p); check(f'sciame: {n}', await p.evaluate(f'{S}.streamDots.visible') and n in await p.locator('.pers h2').inner_text())
         await p.get_by_label('Scegli lo sciame').select_option('LEO'); await land(p); check('cambio di sciame dal pannello', 'Leonidi' in await p.locator('.pers h2').inner_text()); await p.get_by_label('Chiudi sciame').click()
-        await p.locator('.evs button', has_text='Voyager 2 e Nettuno').click(); await land(p); f, t = await p.evaluate(eye); check('Voyager 2 a Nettuno', f == 'neptune' and 2447763 < t < 2447764.5 and await p.evaluate(f'{S}.nearLines.visible'))
-        await p.get_by_role('button', name='Adesso').click(); await p.get_by_role('button', name='Corpi').click(); await p.get_by_label('Cerca un corpo').fill('voyager 1'); await p.locator('.scroll button', has_text='Voyager 1').first.click(); await land(p)
+        await sec('Incontri storici'); await p.locator('.evs button', has_text='Voyager 2 e Nettuno').click(); await land(p); f, t = await p.evaluate(eye); check('Voyager 2 a Nettuno', f == 'neptune' and 2447763 < t < 2447764.5 and await p.evaluate(f'{S}.nearLines.visible'))
+        await p.get_by_role('button', name='Adesso').click(); await p.get_by_role('button', name='Corpi').click(); await p.get_by_label('Cerca corpi ed eventi').fill('voyager 1'); await p.locator('.scroll button', has_text='Voyager 1').first.click(); await land(p)
         text = await p.locator('.card').inner_text(); check('scheda di Voyager 1: oltre un giorno luce', '24,1 ore' in text or '24,0 ore' in text or '23,9 ore' in text, text.split('impiega')[1][:10].strip()); await p.get_by_role('button', name='Vedi la rotta').click(); await land(p); check('rotta di Voyager 1', await p.evaluate(f'{S}.probeLines.visible'))
-        await p.get_by_label('Cerca un corpo').fill(''); await p.evaluate(f"{S}.setJd(2440000)"); await p.evaluate(f"{S}.go('v:-31')"); await p.wait_for_timeout(300); check('Voyager 1 prima del lancio non esiste', 'è partita il' in await p.locator('.toast').inner_text()); await p.get_by_role('button', name='Adesso').click(); await p.get_by_role('button', name='Vista generale').click(); await land(p)
+        await p.get_by_label('Cerca corpi ed eventi').fill(''); await p.evaluate(f"{S}.setJd(2440000)"); await p.evaluate(f"{S}.go('v:-31')"); await p.wait_for_timeout(300); check('Voyager 1 prima del lancio non esiste', 'è partita il' in await p.locator('.toast').inner_text()); await p.get_by_role('button', name='Adesso').click(); await p.get_by_role('button', name='Vista generale').click(); await land(p)
+        # menu a voci e ricerca unica
+        await sec('Sonde spaziali'); await sec('Comete in viaggio'); check('menu: una sola voce aperta', await p.locator('.fold.on').count() == 1 and await p.locator('.fold.on h3', has_text='Comete').count() == 1)
+        check('menu: i titoli restano visibili', await p.evaluate("(() => { const n = document.querySelector('.bodies').getBoundingClientRect(); return [...document.querySelectorAll('.fold h3')].every(h => { const r = h.getBoundingClientRect(); return r.top >= n.top && r.bottom <= n.bottom + 1; }); })()"))
+        await p.get_by_role('button', name='Chiudi menu').click(); await p.keyboard.press('/'); find = p.get_by_label('Cerca corpi ed eventi'); check('tasto /: ricerca pronta', await find.evaluate('e => e === document.activeElement'))
+        for text, want in (('geminidi', 'Geminidi,'), ('eclissi 2027', 'agosto 2027'), ('nettuno voyager', 'Voyager 2 e Nettuno'), ('iss', 'ISS'), ('titano', 'Titano'), ('perche', '')):
+            await find.fill(text); await p.wait_for_timeout(120); l = await p.locator('.found li b').all_inner_texts(); check(f'ricerca: {text}', (text != 'iss' or not any('27' in x for x in l)) and any(want in x for x in l) if want else not l and await p.locator('.none').is_visible(), '; '.join(l[:3]))
+        await find.fill('saturno'); await find.press('Enter'); await land(p); check('Invio apre il primo risultato', await p.evaluate(f'{S}.focus') == 'saturn'); await find.fill('')
         await p.get_by_role('button', name='Aiuto').click(); check('aiuto', await p.get_by_role('dialog').is_visible()); await p.keyboard.press('Escape')
 
         await p.evaluate('navigator.serviceWorker.ready'); await p.wait_for_timeout(2500); files = await p.evaluate("fetch('precache.json').then(r => r.json())"); await c.set_offline(True); await p.reload(); await p.wait_for_function(f'() => {S}', timeout=30000)
@@ -95,9 +104,10 @@ async def main():
         for name, vw, vh in (('telefono', 390, 844), ('telefono in orizzontale', 844, 390)):
             c, p = await open_page(b, errors, viewport={'width': vw, 'height': vh}, has_touch=True, is_mobile=True, device_scale_factor=2)
             over = await p.evaluate('document.documentElement.scrollWidth - innerWidth'); check(f'{name}: nessuno scorrimento laterale', over <= 0)
-            await p.get_by_role('button', name='Corpi').tap(); await p.locator('.planet > button', has_text='Marte').tap(); await land(p); await p.wait_for_timeout(1200)
+            await p.get_by_role('button', name='Corpi').tap(); await p.locator('.fold h3 button', has_text='Sole e pianeti').tap(); await p.locator('.planet > button', has_text='Marte').tap(); await land(p); await p.wait_for_timeout(1200)
             m = await p.evaluate(f"(() => {{ const m = {S}.marks.find(m => m.b.id === 'mars'), c = document.querySelector('.side > *').getBoundingClientRect(); return [m.x, m.y, m.px, c.left, c.top]; }})()")
             check(f'{name}: il pianeta non e\' coperto dalla scheda', m[1] + m[2] < m[4] + 8 or m[0] + m[2] < m[3] + 8, str([round(v) for v in m]))
+            await p.get_by_role('button', name='Cerca', exact=True).tap(); await p.get_by_label('Cerca corpi ed eventi').fill('voyager 2 nettuno'); await p.locator('.found button').first.tap(); await land(p); check(f'{name}: ricerca e chiusura del menu', await p.evaluate(f'{S}.focus') == 'neptune' and await p.locator('.bodies').count() == 0)
             for n, box in (('Confronto', '.compare'), ('Cielo', '.sky2')):
                 await p.get_by_role('button', name=n, exact=True).tap(); await p.wait_for_timeout(500); r = await p.evaluate(f"(() => {{ const r = document.querySelector('{box} .stagebox').getBoundingClientRect(); return [r.width, r.height, document.documentElement.scrollWidth - innerWidth]; }})()")
                 check(f'{name}: {n} ha spazio', min(r[:2]) > 180 and r[2] <= 0, str([round(v) for v in r])); await p.get_by_role('button', name='Chiudi', exact=True).tap()

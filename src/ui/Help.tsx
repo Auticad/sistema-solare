@@ -12,6 +12,11 @@ export function Help({ onClose }: { onClose: () => void }) {
           <li>Trascina per girare la vista, usa la rotella o due dita per avvicinarti.</li>
           <li>Tocca un corpo o il suo nome per raggiungerlo. «Con le lune» inquadra il pianeta con le lune principali.</li>
         </ul>
+        <h3>Trovare qualcosa</h3>
+        <ul>
+          <li>«Cerca», o il tasto <kbd>/</kbd>, trova insieme corpi ed eventi. Puoi scrivere più parole: «voyager nettuno», «eclissi 2027», «geminidi». <kbd>Invio</kbd> apre il primo risultato.</li>
+          <li>In Corpi ed Eventi tocca una voce per aprirla: quella precedente si chiude da sola.</li>
+        </ul>
         <h3>Le viste</h3>
         <ul>
           <li><b>Eventi</b>: sciami di meteore, eclissi, ombre delle lune su Giove, incontri storici delle sonde e asteroidi in avvicinamento. Tocca una riga per andare nel posto e nel momento giusti.</li>

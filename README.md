@@ -14,7 +14,7 @@ npm install
 npm run dev        # sviluppo, http://localhost:5176
 npm run build      # build di produzione in dist/
 npm run preview    # prova della build, http://localhost:4176
-npm test           # 186 test, in gran parte confronti con JPL Horizons
+npm test           # 187 test, in gran parte confronti con JPL Horizons
 npm run dati       # riscarica comete, passaggi di asteroidi e satelliti
 ```
 
@@ -26,6 +26,8 @@ Su Windows basta un doppio clic su `Sistema-Solare.bat`.
 - Orbite, assi di rotazione, nomi, lune irregolari, satelliti e comete, ognuno attivabile da Mostra.
 - Una scheda con i dati del corpo scelto: distanza, velocità, periodo, inclinazione dell'asse, quota e punto sorvolato per i satelliti.
 
+- **Cerca** (tasto `/`): trova insieme corpi ed eventi, anche con più parole, per esempio «voyager nettuno» o «eclissi 2027».
+- **Menu a voci**: Corpi ed Eventi mostrano solo le voci principali; se ne apre una alla volta e i titoli restano visibili.
 - **Eventi**: sciami di meteore, eclissi di Sole e di Luna, ombre delle lune su Giove, incontri storici delle sonde, asteroidi in avvicinamento. Un clic porta nel posto e nel momento giusti.
 - **Confronto**: Sole, pianeti, lune maggiori e pianeti nani affiancati nella stessa scala.
 - **Cielo**: pianeti, costellazioni e passaggi visibili della ISS da 12 città italiane, da coordinate libere o dalla propria posizione, che resta sul dispositivo.
@@ -80,7 +82,7 @@ Il numero di meteore all'ora degli sciami è un modello indicativo. Le superfici
 src/engine/   calcolo puro: Keplero, pianeti, lune, comete, asteroidi, satelliti, sonde, eclissi, sciami, cielo, tempo
 src/data/     lune, comete, asteroidi, satelliti, sonde, stelle e costellazioni in JSON
 src/render/   scena Three.js, shader, aspetto delle lune, modelli dei satelliti
-src/ui/       elenco dei corpi, eventi, confronto, cielo, sciami e aiuto
+src/ui/       menu e ricerca, corpi, eventi, confronto, cielo, sciami e aiuto
 tests/        test del motore; horizons.json contiene le posizioni di riferimento
 e2e/          prove nel browser (Python + Playwright)
 tools/        icone e aggiornamento dei dati
