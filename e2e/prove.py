@@ -1,0 +1,82 @@
+"""Prove nel browser vero. Prima: npm run build e npm run preview. Poi: python e2e/prove.py [indirizzo]
+Richiede: pip install playwright, playwright install chromium"""
+import asyncio, sys
+from playwright.async_api import async_playwright
+
+URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:4176/'
+ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+S = 'window.spazio'
+fails = 0
+
+def check(name, ok, extra=''):
+    global fails
+    fails += not ok
+    print(('ok   ' if ok else 'NO   ') + name, extra)
+
+async def land(p):
+    await p.wait_for_function(f'() => !{S}.fly', timeout=60000); await p.wait_for_timeout(400)
+
+async def open_page(b, errors, **k):
+    c = await b.new_context(locale='it-IT', timezone_id='Europe/Rome', **k); p = await c.new_page()
+    p.on('pageerror', lambda e: errors.append(str(e)))
+    await p.goto(URL); await p.wait_for_function(f'() => {S}'); return c, p
+
+async def main():
+    async with async_playwright() as w:
+        b = await w.chromium.launch(args=ARGS); errors = []
+        c, p = await open_page(b, errors, viewport={'width': 1440, 'height': 860})
+        t0 = await p.evaluate(f'{S}.jd'); await p.wait_for_timeout(1500)
+        check('il tempo scorre', await p.evaluate(f'{S}.jd') > t0)
+        check('si vedono i nomi dei pianeti', all([await p.locator('.tag:visible', has_text=n).count() for n in ('Sole', 'Venere', 'Terra', 'Marte', 'Giove')]))
+        check('comete entro Giove', 100 < await p.evaluate(f'{S}.cometsShown') < 300, str(await p.evaluate(f'{S}.cometsShown')))
+        await p.get_by_role('button', name='Pausa').click(); t = await p.evaluate(f'{S}.jd'); await p.wait_for_timeout(500)
+        check('la pausa ferma il tempo', await p.evaluate(f'{S}.jd') == t)
+
+        await p.locator('.planet > button', has_text='Terra').click(); await land(p)
+        check('scheda della Terra', '23,4°' in await p.locator('.card').inner_text())
+        check('tempo rallentato da vicino', await p.evaluate(f'{S}.speed') == 3)
+        await p.get_by_label('Cerca un corpo').fill('iss'); await p.locator('.scroll button', has_text='ISS').first.click(); await land(p)
+        text = await p.locator('.card').inner_text(); check('scheda della ISS con quota', 'Quota' in text and '4' in text.split('Quota')[1][:6], text.split('Quota')[1][:12].strip())
+        await p.get_by_role('button', name="Vedi l'orbita").click(); await land(p)
+        await p.get_by_label('Cerca un corpo').fill('encelado'); await p.locator('.scroll button', has_text='Encelado').first.click(); await land(p)
+        check('luna di Saturno', 'Luna di Saturno' in await p.locator('.card').inner_text())
+        await p.get_by_role('button', name='Vai a Saturno').click(); await land(p); check('ritorno al pianeta', await p.evaluate(f'{S}.focus') == 'saturn')
+        await p.get_by_label('Cerca un corpo').fill('encke'); await p.locator('.scroll button', has_text='Encke').first.click(); await land(p)
+        check('scheda della cometa', 'perielio' in (await p.locator('.card').inner_text()).lower())
+
+        await p.get_by_role('button', name='Vista generale').click(); await land(p)
+        # un pianeta qualsiasi nella zona libera dai pannelli
+        q = await p.evaluate(f"(() => {{ const m = {S}.marks.find(m => m.b.planet && m.x > 300 && m.x < 1100 && m.y > 80 && m.y < 740); return [m.x, m.y, m.b.id]; }})()"); await p.mouse.click(*q[:2]); await land(p)
+        check('clic su un pianeta nella scena', await p.evaluate(f'{S}.focus') == q[2], q[2])
+        y = await p.evaluate(f'{S}.yaw'); await p.mouse.move(700, 300); await p.mouse.down(); await p.mouse.move(820, 330, steps=6); await p.mouse.up(); check('trascinare gira la vista', abs(await p.evaluate(f'{S}.yaw') - y) > 0.3)
+        d = await p.evaluate(f'{S}.dist'); await p.mouse.wheel(0, 400); await p.wait_for_timeout(300); check('la rotella allontana', await p.evaluate(f'{S}.dist') > d)
+        await p.get_by_role('button', name='Mostra').click(); d = await p.evaluate(f'{S}.dist'); await p.get_by_role('button', name='× 10').click(); await p.wait_for_timeout(300)
+        check('ingrandimento uguale per tutti', await p.evaluate(f'{S}.prefs.scale') == 10 and abs(await p.evaluate(f'{S}.dist') / d - 10) < 0.01); await p.get_by_role('button', name='Reali').click()
+        for n in ('Orbite e traiettorie', 'Assi di rotazione', 'Nomi', 'Lune irregolari', 'Satelliti artificiali'):
+            await p.get_by_label(n).click(); await p.wait_for_timeout(150)
+        check('senza nomi resta solo quello scelto', await p.locator('.tag:visible').count() <= 1)
+        await p.reload(); await p.wait_for_function(f'() => {S}'); check('le scelte restano dopo il ricaricamento', not await p.evaluate(f'{S}.prefs.names'))
+        await p.evaluate('localStorage.clear()'); await p.reload(); await p.wait_for_function(f'() => {S}')
+
+        await p.keyboard.press('6'); await land(p); check('tasto 6: Saturno', await p.evaluate(f'{S}.focus') == 'saturn')
+        await p.keyboard.press('r'); await p.wait_for_timeout(200); t = await p.evaluate(f'{S}.jd'); await p.wait_for_timeout(600); check('tasto R: il tempo torna indietro', await p.evaluate(f'{S}.jd') < t)
+        await p.locator('.date').click(); await p.get_by_label('Data e ora').fill('1986-02-09T12:00'); await p.get_by_role('button', name='Vai', exact=True).click(); await p.wait_for_timeout(300)
+        check('salto a una data', '1986' in await p.locator('.date').inner_text())
+        await p.evaluate(f"{S}.go('s:25544')"); await p.wait_for_timeout(500); check('la ISS nel 1986 non viene inventata', 'valgono solo' in await p.locator('.toast').inner_text())
+        await p.get_by_role('button', name='Adesso').click(); await p.wait_for_timeout(200)
+        await p.get_by_role('button', name='Aiuto').click(); check('aiuto', await p.get_by_role('dialog').is_visible()); await p.keyboard.press('Escape')
+
+        await p.evaluate('navigator.serviceWorker.ready'); await p.wait_for_timeout(2500); files = await p.evaluate("fetch('precache.json').then(r => r.json())"); await c.set_offline(True); await p.reload(); await p.wait_for_function(f'() => {S}', timeout=30000)
+        tex = await p.evaluate("l => Promise.all(l.filter(f => f.startsWith('textures/')).map(f => fetch(f).then(r => r.ok, () => false))).then(r => r.filter(Boolean).length)", files)
+        check('offline: app e texture disponibili', tex == 13, str(tex)); await c.close()
+
+        for name, vw, vh in (('telefono', 390, 844), ('telefono in orizzontale', 844, 390)):
+            c, p = await open_page(b, errors, viewport={'width': vw, 'height': vh}, has_touch=True, is_mobile=True, device_scale_factor=2)
+            over = await p.evaluate('document.documentElement.scrollWidth - innerWidth'); check(f'{name}: nessuno scorrimento laterale', over <= 0)
+            await p.get_by_role('button', name='Corpi').tap(); await p.locator('.planet > button', has_text='Marte').tap(); await land(p); await p.wait_for_timeout(1200)
+            m = await p.evaluate(f"(() => {{ const m = {S}.marks.find(m => m.b.id === 'mars'), c = document.querySelector('.side > *').getBoundingClientRect(); return [m.x, m.y, m.px, c.left, c.top]; }})()")
+            check(f'{name}: il pianeta non e\' coperto dalla scheda', m[1] + m[2] < m[4] + 8 or m[0] + m[2] < m[3] + 8, str([round(v) for v in m])); await c.close()
+        check('nessun errore nella pagina', not errors, '; '.join(errors[:3])); await b.close()
+    print(f'\n{fails} prove non riuscite' if fails else '\nTutte le prove riuscite'); sys.exit(bool(fails))
+
+asyncio.run(main())

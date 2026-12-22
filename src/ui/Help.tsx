@@ -1,0 +1,39 @@
+import { useEffect, useRef } from 'react';
+
+export function Help({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = ref.current; if (d && !d.open) { d.showModal(); d.querySelector('h2')?.focus(); d.scrollTop = 0; } }, []);
+  return (
+    <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} aria-labelledby="aiuto">
+      <div className="sheet">
+        <h2 id="aiuto" tabIndex={-1}>Come funziona</h2>
+        <h3>Muoversi</h3>
+        <ul>
+          <li>Trascina per girare la vista, usa la rotella o due dita per avvicinarti.</li>
+          <li>Tocca un corpo o il suo nome per raggiungerlo. «Con le lune» inquadra il pianeta con le lune principali.</li>
+        </ul>
+        <h3>Tastiera</h3>
+        <ul>
+          <li><kbd>Spazio</kbd> pausa, <kbd>,</kbd> e <kbd>.</kbd> velocità, <kbd>R</kbd> inverte il tempo, <kbd>N</kbd> torna ad adesso.</li>
+          <li><kbd>0</kbd> Sole, da <kbd>1</kbd> a <kbd>9</kbd> i pianeti da Mercurio a Plutone, <kbd>Home</kbd> vista generale.</li>
+          <li>Frecce per girare la vista, <kbd>+</kbd> e <kbd>-</kbd> per la distanza.</li>
+        </ul>
+        <h3>Perché vedo dei puntini</h3>
+        <p>Le proporzioni sono vere. Se il Sole fosse un pallone di 22 cm, la Terra sarebbe una sferetta di 2 mm a 24 metri di distanza: da lontano non si vedrebbe nulla. I puntini segnano dove si trovano i corpi e lasciano il posto alla sfera reale quando ti avvicini. In Mostra puoi ingrandire tutti i corpi della stessa misura.</p>
+        <h3>Assi</h3>
+        <p>La metà gialla dell'asse indica il polo nord secondo la convenzione dell'Unione astronomica internazionale, la riga chiara è l'equatore.</p>
+        <h3>Quanto sono precise le posizioni</h3>
+        <ul>
+          <li>Pianeti: elementi JPL validi dal 1800 al 2050, con errori di pochi centesimi o decimi di grado.</li>
+          <li>Lune principali: agganciate alle effemeridi JPL Horizons. Per le lune minori l'orbita è quella vera, il punto in cui si trovano oggi è indicativo.</li>
+          <li>Satelliti artificiali: modello SGP4 con dati CelesTrak, validi entro 30 giorni.</li>
+          <li>Comete: orbite JPL con perielio tra il 2019 e il 2035.</li>
+        </ul>
+        <p>Quando il tempo corre troppo, i corpi più rapidi spariscono: farebbero più di un quinto di giro a ogni fotogramma.</p>
+        <h3>Superfici</h3>
+        <p>Sole, pianeti e Luna usano le mappe di Solar System Scope (CC BY 4.0), basate su immagini NASA. Plutone e le altre lune hanno superfici generate, con colori indicativi. I satelliti artificiali sono modelli semplificati in scala.</p>
+        <button className="btn main" onClick={onClose}>Ho capito</button>
+      </div>
+    </dialog>
+  );
+}

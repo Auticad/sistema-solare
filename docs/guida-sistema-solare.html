@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sistema solare - guida del progetto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  body { background: #fff; color: #222; font-family: 'IBM Plex Sans', 'Segoe UI', Arial, sans-serif; line-height: 1.6; margin: 0; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: #666; margin: 0 0 24px; }
+  h2 { color: #e6a817; font-size: 21px; margin: 40px 0 10px; padding-bottom: 4px; border-bottom: 2px solid #e6a817; }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  code { font-family: 'IBM Plex Mono', Consolas, monospace; font-size: .9em; background: #f0ede8; color: #8b4513; padding: 1px 5px; border-radius: 3px; }
+  pre { font-family: 'IBM Plex Mono', Consolas, monospace; font-size: 13px; background: #fffdf0; border-left: 3px solid #e6a817; padding: 12px 14px; overflow-x: auto; line-height: 1.5; }
+  pre code { background: none; color: inherit; padding: 0; }
+  .kw { color: #b8860b; font-weight: 600; } .st { color: #2e7d32; } .nu { color: #b85c00; } .va { color: #6a1b9a; font-style: italic; } .cm { color: #6a6a6a; font-style: italic; } .fl { color: #1565c0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 10px 0; }
+  th, td { border: 1px solid #e4dcc8; padding: 5px 8px; text-align: left; vertical-align: top; }
+  thead th { background: #e6a817; color: #fff; font-weight: 600; }
+  .label { display: inline-block; background: #f5edd8; padding: 1px 8px; border-radius: 3px; font-size: 12px; font-weight: 600; }
+  .warn { background: #fff8e1; border-left: 3px solid #e6a817; padding: 10px 14px; margin: 14px 0; }
+  .ok { background: #e8f5e9; border-left: 3px solid #2e7d32; padding: 10px 14px; margin: 14px 0; }
+  figure { margin: 16px 0; } figure img { max-width: 100%; border: 1px solid #e4dcc8; } figcaption { font-size: 13px; color: #666; }
+  .two { display: flex; gap: 12px; align-items: flex-start; } .two img { min-width: 0; } .two .w { flex: 2.9; } .two .n { flex: 1; }
+  ol li, ul li { margin: 3px 0; }
+  @media print { h2, h3 { break-after: avoid; } pre, table, figure, .warn, .ok { break-inside: avoid; } pre { white-space: pre-wrap; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Sistema solare</h1>
+<p class="sub">Guida del progetto: sistema solare in 3D con proporzioni reali, React + TypeScript + Vite + Three.js, PWA. Versione 1.0 del 22 dicembre 2026.</p>
+
+<h2>1. Sintesi</h2>
+<p>L'app calcola dove si trovano Sole, pianeti, 461 lune, comete e satelliti artificiali alla data scelta e li mostra in 3D nella stessa scala, dai 109 metri della ISS alle decine di miliardi di chilometri dell'orbita di Plutone. La base tecnica è quella di Cube-Rubik. Le posizioni vengono da dati JPL e CelesTrak e sono confrontate con JPL Horizons nei test.</p>
+<div class="two">
+  <figure class="w"><img src="img/generale.jpg" alt="Vista generale su PC"><figcaption>PC: la vista generale fino a Giove, con le comete.</figcaption></figure>
+  <figure class="n"><img src="img/telefono.jpg" alt="Saturno sul telefono"><figcaption>Telefono: Saturno.</figcaption></figure>
+</div>
+
+<h2>2. Dalla richiesta all'app</h2>
+<table>
+<thead><tr><th>Richiesta</th><th>Come è fatta</th></tr></thead>
+<tbody>
+<tr><td>Rotazione e rivoluzione</td><td>Ogni corpo gira sul proprio asse con polo e periodo IAU e percorre la sua orbita. Il tempo va da reale a un anno al secondo, anche all'indietro.</td></tr>
+<tr><td>Tutti i pianeti con le loro lune</td><td>Otto pianeti, Plutone come pianeta nano e le 461 lune del catalogo JPL: 1 della Terra, 2 di Marte, 115 di Giove, 292 di Saturno, 30 di Urano, 16 di Nettuno, 5 di Plutone.</td></tr>
+<tr><td>Satelliti artificiali</td><td>205 oggetti: ISS, Tiangong, Hubble, GPS, Galileo, meteorologici e i più luminosi. ISS, Tiangong e Hubble hanno un modello semplificato in scala.</td></tr>
+<tr><td>Assi e orbite</td><td>Interruttori in Mostra. La metà gialla dell'asse è il nord IAU.</td></tr>
+<tr><td>Traiettorie delle comete</td><td>649 comete entro l'orbita di Nettuno, 204 entro quella di Giove al 22 dicembre 2026. Per tutte si vede il tratto degli otto mesi prima e dopo; per quella scelta, l'intera traiettoria.</td></tr>
+<tr><td>Proporzioni reali</td><td>Scala unica per dimensioni e distanze, più un ingrandimento uguale per tutti i corpi.</td></tr>
+</tbody>
+</table>
+
+<h2>3. Il nodo delle proporzioni</h2>
+<p>In scala vera il sistema solare è quasi vuoto. Se il Sole fosse un pallone di 22 cm, la Terra sarebbe una sferetta di 2 mm a circa 24 metri. Una vista che comprenda entrambi non può mostrare la Terra: sarebbe molto più piccola di un pixel.</p>
+<p>Le app didattiche di solito gonfiano i pianeti e accorciano le distanze, e così perdono le proporzioni. Qui la scala resta vera e a cambiare è il segnale: un puntino di dimensione fissa indica il corpo da lontano e sparisce quando la sfera reale diventa più grande.</p>
+<div class="warn"><span class="label">Ingrandimento</span> Con × 10 e × 50 crescono della stessa misura tutti i corpi e le orbite delle lune attorno al loro pianeta. I rapporti fra i corpi restano reali, le distanze dal Sole pure; non resta reale il rapporto fra dimensioni e distanze dal Sole. Le lune più lontane si nascondono, perché finirebbero fra le orbite di altri pianeti.</div>
+
+<h2>4. Avvio</h2>
+<h3>Sul PC</h3>
+<p>Doppio clic su <code>Sistema-Solare.bat</code>. La prima volta installa le dipendenze (serve la rete), poi compila e apre <code>http://localhost:4176</code>. Da terminale:</p>
+<pre><code><span class="kw">cd</span> C:\dev\sistema-solare
+<span class="kw">npm</span> install
+<span class="kw">npm</span> run dev        <span class="cm"># sviluppo, porta 5176</span>
+<span class="kw">npm</span> run build      <span class="cm"># build in dist/</span>
+<span class="kw">npm</span> run preview    <span class="cm"># prova della build, porta 4176</span>
+<span class="kw">npm</span> test           <span class="cm"># 130 test</span>
+<span class="kw">npm</span> run dati       <span class="cm"># riscarica comete e satelliti</span></code></pre>
+<p>Le porte sono diverse da quelle di Cube-Rubik (5175 e 4175): le due app possono restare aperte insieme.</p>
+<h3>Sull'iPhone</h3>
+<p>Serve la pubblicazione su GitHub Pages (sezione 9). Poi: Safari, Condividi, Aggiungi alla schermata Home.</p>
+
+<h2>5. Comandi</h2>
+<table>
+<thead><tr><th>Azione</th><th>Mouse o dito</th><th>Tastiera</th></tr></thead>
+<tbody>
+<tr><td>Girare la vista</td><td>trascinare</td><td>frecce</td></tr>
+<tr><td>Avvicinarsi</td><td>rotella o due dita</td><td><code>+</code> e <code>-</code></td></tr>
+<tr><td>Raggiungere un corpo</td><td>clic sul corpo, sul nome o nell'elenco</td><td><code>0</code> Sole, da <code>1</code> a <code>9</code> da Mercurio a Plutone</td></tr>
+<tr><td>Pausa e velocità</td><td>pulsanti e cursore</td><td>Spazio, <code>,</code> e <code>.</code></td></tr>
+<tr><td>Verso del tempo, adesso</td><td>pulsanti</td><td><code>R</code>, <code>N</code></td></tr>
+<tr><td>Vista generale</td><td>pulsante</td><td>Home</td></tr>
+</tbody>
+</table>
+<p>Avvicinandosi a un corpo il tempo rallenta da solo: a un giorno al secondo la Terra farebbe un giro ogni secondo. I corpi che farebbero più di un quinto di giro per fotogramma vengono nascosti, altrimenti sembrerebbero saltare a caso.</p>
+<figure><img src="img/terra.jpg" alt="La Terra con i satelliti artificiali"><figcaption>La Terra il 22 dicembre 2026 alle 17:13: il Sole è sopra il Sud America, in Africa è sera.</figcaption></figure>
+
+<h2>6. Come si calcolano le posizioni</h2>
+<h3>Pianeti</h3>
+<p>Sei numeri descrivono un'orbita: semiasse, eccentricità, inclinazione, nodo, perielio e punto di partenza. JPL li pubblica con la loro variazione per secolo, validi dal 1800 al 2050. Dal tempo si ricava l'anomalia media M, poi l'anomalia eccentrica E risolvendo l'equazione di Keplero con il metodo di Newton:</p>
+<pre><code><span class="cm">// M = E - e · sin E, risolta per E</span>
+<span class="kw">for</span> (<span class="kw">let</span> <span class="va">k</span> = <span class="nu">0</span>; <span class="va">k</span> &lt; <span class="nu">30</span>; <span class="va">k</span>++) {
+  <span class="kw">const</span> <span class="va">d</span> = (<span class="va">E</span> - <span class="va">e</span> * Math.<span class="kw">sin</span>(<span class="va">E</span>) - <span class="va">M</span>) / (<span class="nu">1</span> - <span class="va">e</span> * Math.<span class="kw">cos</span>(<span class="va">E</span>));
+  <span class="va">E</span> -= <span class="va">d</span>;
+  <span class="kw">if</span> (Math.<span class="kw">abs</span>(<span class="va">d</span>) &lt; <span class="nu">1e-12</span>) <span class="kw">break</span>;
+}</code></pre>
+<h3>Lune</h3>
+<p>Stessa idea, con due complicazioni: ogni orbita è riferita a un piano diverso, e nodo e pericentro si spostano con periodi pubblicati da JPL. Le tabelle JPL danno la forma dell'orbita, ma non bastano per la posizione: su Titano lo scarto era di circa 165 gradi. Per 19 lune principali ho quindi ricalcolato gli elementi sulle posizioni Horizons dal 2024 al 2030.</p>
+<h3>Comete</h3>
+<p>Molte hanno orbite quasi paraboliche o iperboliche, dove la formula di Keplero non basta. L'app usa la variabile universale con le funzioni di Stumpff: una sola formula per ellissi, parabole e iperboli.</p>
+<h3>Satelliti artificiali</h3>
+<p>Il modello è SGP4, quello per cui sono fatti i dati TLE, con la libreria <code>satellite.js</code>. Oltre 30 giorni dalla data dei dati l'app non mostra posizioni, perché sarebbero inventate.</p>
+<figure><img src="img/cometa.jpg" alt="La traiettoria di una cometa"><figcaption>La cometa C/2026 P3 (SWAN) con la traiettoria completa. La scia chiara è il tratto già percorso.</figcaption></figure>
+<h3>Precisione misurata</h3>
+<table>
+<thead><tr><th>Corpi</th><th>Scarto rispetto a Horizons</th></tr></thead>
+<tbody>
+<tr><td>Mercurio, Terra, Marte, Giove, Saturno, Plutone</td><td>sotto 0,2 gradi a dicembre 2026 e dicembre 2027</td></tr>
+<tr><td>Luna</td><td>sotto 0,5 gradi</td></tr>
+<tr><td>Lune riadattate (Titano, Encelado, Tritone, Fobos e altre)</td><td>da 0,01 a 0,7 gradi tra 2024 e 2030</td></tr>
+<tr><td>Io, Europa, Ganimede, Callisto, Caronte</td><td>sotto 3 gradi</td></tr>
+<tr><td>Iperione</td><td>circa 6,5 gradi in media: è in risonanza con Titano e il suo moto non segue bene un'ellisse</td></tr>
+<tr><td>Altre lune</td><td>orbita reale, posizione sull'orbita indicativa; la scheda lo segnala</td></tr>
+<tr><td>Comete C/2025 R3 e C/2026 P3</td><td>sotto lo 0,5% della distanza dal Sole</td></tr>
+</tbody>
+</table>
+<div class="warn"><span class="label">Limite</span> Fuori dal periodo 2024-2030 lo scarto delle lune cresce. Per studiare eclissi o congiunzioni precise va usato Horizons.</div>
+
+<h2>7. Come si disegna una scala così ampia</h2>
+<ul>
+<li><b>Camera all'origine.</b> Le posizioni sono in chilometri a doppia precisione; prima di passarle alla scheda grafica si sottrae la posizione della camera. Senza questo passaggio la ISS, a 150 milioni di km dal Sole, tremerebbe di chilometri.</li>
+<li><b>Profondità logaritmica.</b> Permette di avere nella stessa scena un pannello solare a 100 metri e Nettuno a 4,5 miliardi di km.</li>
+<li><b>Orbite ricalcolate.</b> La linea parte sempre dal corpo ed è più fitta vicino a esso, quindi non si stacca mai dal pianeta.</li>
+<li><b>Ombre.</b> Lo shader segue il raggio verso il Sole: l'ombra di Saturno cade sugli anelli e quella degli anelli su Saturno.</li>
+</ul>
+<figure><img src="img/saturno.jpg" alt="Saturno con gli anelli"><figcaption>A dicembre 2026 il Sole illumina la faccia sud degli anelli: la camera si mette da quel lato.</figcaption></figure>
+<figure><img src="img/iss.jpg" alt="La ISS"><figcaption>La ISS in scala reale, orientata secondo il verso del moto.</figcaption></figure>
+
+<h2>8. Aggiornare i dati</h2>
+<table>
+<thead><tr><th>Dati</th><th>Come si aggiornano</th><th>Perché</th></tr></thead>
+<tbody>
+<tr><td>Satelliti</td><td>da soli all'apertura, con la rete, se i dati hanno più di 12 ore</td><td>CelesTrak accetta richieste dal browser</td></tr>
+<tr><td>Comete</td><td><code>npm run dati</code>, poi <code>npm run build</code></td><td>JPL blocca le richieste dal browser, quindi serve un comando sul PC</td></tr>
+<tr><td>Pianeti e lune</td><td>non serve</td><td>elementi validi per decenni</td></tr>
+</tbody>
+</table>
+<p>Per le comete basta un aggiornamento ogni qualche mese, o quando se ne scopre una interessante. CelesTrak chiede di non riscaricare lo stesso gruppo più di una volta ogni due ore: l'app rispetta il limite, il comando va usato con lo stesso criterio.</p>
+
+<h2>9. PWA e GitHub Pages</h2>
+<p>Dopo la prima apertura l'app funziona senza rete, texture comprese (circa 3,6 MB). Per pubblicarla:</p>
+<ol>
+<li>Creare su GitHub il repository <code>sistema-solare</code>, vuoto.</li>
+<li>Inviare il progetto:
+<pre><code><span class="kw">cd</span> C:\dev\sistema-solare
+<span class="kw">git</span> init <span class="fl">-b</span> main
+<span class="kw">git</span> add .
+<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Sistema solare 1.0"</span>
+<span class="kw">git</span> remote add origin https://github.com/Auticad/sistema-solare.git
+<span class="kw">git</span> push <span class="fl">-u</span> origin main</code></pre></li>
+<li>In Settings, Pages, scegliere GitHub Actions come sorgente e rilanciare il flusso Pages.</li>
+</ol>
+<p>Se il repository ha un altro nome, va cambiata la base in <code>vite.config.ts</code>. A ogni nuova versione si aumenta il numero di <code>CACHE</code> in <code>public/sw.js</code>.</p>
+<div class="warn"><span class="label">Licenze</span> Le mappe dei pianeti sono di Solar System Scope, CC BY 4.0: la citazione nel README, in CREDITI.md e nell'aiuto dell'app deve restare.</div>
+
+<h2>10. Struttura del codice</h2>
+<table>
+<thead><tr><th>Cartella</th><th>Contenuto</th></tr></thead>
+<tbody>
+<tr><td><code>src/engine/</code></td><td>calcolo puro, senza grafica: <code>planets.ts</code>, <code>moons.ts</code>, <code>comets.ts</code>, <code>satellites.ts</code>, <code>time.ts</code>, <code>math.ts</code></td></tr>
+<tr><td><code>src/data/</code></td><td>lune, comete, satelliti e stelle in JSON</td></tr>
+<tr><td><code>src/render/</code></td><td><code>space.ts</code> (scena, camera, nomi, scheda), shader, aspetto delle lune, modelli dei satelliti</td></tr>
+<tr><td><code>src/ui/</code></td><td>elenco dei corpi e aiuto</td></tr>
+<tr><td><code>tests/</code>, <code>e2e/</code></td><td>test del motore e prove nel browser</td></tr>
+<tr><td><code>tools/</code></td><td>icone e aggiornamento dei dati</td></tr>
+</tbody>
+</table>
+
+<h2>11. Verifiche eseguite</h2>
+<ul>
+<li>130 test del motore, in gran parte confronti con le posizioni di Horizons salvate in <code>tests/horizons.json</code>.</li>
+<li>27 prove nel browser: tempo, scelta dei corpi, ricerca, trascinamento, zoom, ingrandimento, preferenze, salto di data, uso senza rete, telefono in verticale e in orizzontale.</li>
+<li>Il punto sorvolato dalla ISS coincide con quello calcolato da <code>satellite.js</code>; a mezzogiorno UTC il Sole è sul meridiano di Greenwich.</li>
+<li>Calcolo per fotogramma: circa 2 ms, esclusa la grafica.</li>
+</ul>
+<div class="warn"><span class="label">Non verificato</span> La fluidità su una scheda grafica reale e su iPhone, e il download con <code>npm run dati</code> dalla rete: ho provato il comando solo sulle risposte già scaricate.</div>
+
+<h2>12. Possibili passi successivi</h2>
+<table>
+<thead><tr><th>Miglioramento</th><th>Che cosa aggiunge</th><th>Impegno</th></tr></thead>
+<tbody>
+<tr><td>Eclissi e ombre delle lune</td><td>Ombra di Io su Giove, eclissi di Sole e di Luna visibili alla data giusta. Richiede una serie più precisa per la Luna.</td><td>medio</td></tr>
+<tr><td>Confronto dimensioni</td><td>Tutti i corpi in fila, affiancati nella stessa scala: rende evidenti le proporzioni, che nella vista spaziale si perdono.</td><td>basso</td></tr>
+<tr><td>Sonde</td><td>Voyager 1 e 2, New Horizons, Parker, James Webb, con traiettorie da Horizons.</td><td>medio</td></tr>
+<tr><td>Asteroidi</td><td>Fascia principale, Troiani di Giove, pianeti nani (Cerere, Eris) e passaggi ravvicinati alla Terra dal database JPL.</td><td>medio</td></tr>
+<tr><td>Il cielo da casa</td><td>Vista da Mantova: quali pianeti si vedono stasera e quando passa la ISS.</td><td>medio</td></tr>
+<tr><td>Aggiornamento automatico</td><td>Un flusso GitHub Actions settimanale che riscarica le comete e ripubblica il sito.</td><td>basso</td></tr>
+<tr><td>Mappe reali delle lune</td><td>Superfici fotografiche per Io, Europa, Titano e Plutone dalle immagini NASA/USGS di pubblico dominio.</td><td>basso</td></tr>
+</tbody>
+</table>
+</main>
+</body>
+</html>

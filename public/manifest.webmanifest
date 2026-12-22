@@ -1,0 +1,16 @@
+{
+  "name": "Sistema solare",
+  "short_name": "Sistema solare",
+  "description": "Pianeti, lune, comete e satelliti artificiali in 3D, con proporzioni reali e posizioni alla data scelta.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#05060a",
+  "theme_color": "#05060a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
