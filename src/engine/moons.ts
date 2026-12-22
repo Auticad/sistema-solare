@@ -1,6 +1,7 @@
 import raw from '../data/lune.json';
 import { RAD, cross, eccentric, eqToEcl, fromRaDec, orbitAxes, type Vec3 } from './math';
 import { moonPosition, type PlanetId } from './planets';
+import { galilean } from './precise';
 
 interface Raw { id: number; n: string; p: string; el: number[]; pole: number[] | null; r: number | null; q: number }
 export interface Moon {
@@ -22,7 +23,7 @@ const LIMIT: Partial<Record<PlanetId, number>> = { earth: 1e6, mars: 1e6, jupite
 
 export const MOONS: Moon[] = (raw as Raw[]).map((m) => ({
   id: m.id, name: IT[m.n] ?? m.n, planet: m.p as PlanetId, a: m.el[1], e: m.el[2], i: m.el[3], period: m.id === 301 ? 27.3217 : 360 / (m.el[7] + m.el[8] + (Math.cos(m.el[3] * RAD) < 0 ? -1 : 1) * m.el[9]),
-  radius: m.r, quality: m.id === 301 ? 2 : m.q, regular: m.el[1] < (LIMIT[m.p as PlanetId] ?? 1e6), el: m.el, frame: frameOf(m.pole)
+  radius: m.r, quality: m.id === 301 || (m.id > 500 && m.id < 505) ? 2 : m.q, regular: m.el[1] < (LIMIT[m.p as PlanetId] ?? 1e6), el: m.el, frame: frameOf(m.pole)
 }));
 const byPlanet = new Map<PlanetId, Moon[]>();
 for (const m of MOONS) { const l = byPlanet.get(m.planet); if (l) l.push(m); else byPlanet.set(m.planet, [m]); }
@@ -40,6 +41,11 @@ export function moonAxes(m: Moon, t: number): { P: Vec3; Q: Vec3 } {
 /** Posizione rispetto al pianeta. */
 export function moonOffset(m: Moon, t: number): Vec3 {
   if (m.id === 301) return moonPosition(t);
+  if (m.id > 500 && m.id < 505) return galilean(m.id, t);
+  return meanOffset(m, t);
+}
+/** Posizione sull'ellisse media. */
+export function meanOffset(m: Moon, t: number): Vec3 {
   const { P, Q } = moonAxes(m, t), M = ((m.el[6] + m.el[7] * (t - m.el[0])) % 360) * RAD, E = eccentric(M, m.e);
   const x = m.a * (Math.cos(E) - m.e), y = m.a * Math.sqrt(1 - m.e * m.e) * Math.sin(E);
   return [P[0] * x + Q[0] * y, P[1] * x + Q[1] * y, P[2] * x + Q[2] * y];

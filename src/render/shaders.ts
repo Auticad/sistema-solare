@@ -26,6 +26,19 @@ ${NOISE}
 varying vec2 vUv; varying vec3 vN, vV, vO;
 uniform sampler2D map, night, clouds, ring;
 uniform vec3 sun, c1, c2, rim, center, ringN; uniform vec4 look; uniform vec2 ringR; uniform float cloudShift, seed;
+uniform vec4 occ[6]; uniform int nOcc; uniform float sunR, blush;
+/* Quota di disco solare visibile dal punto P: la sfera che lo copre e' vista con raggio ro, il Sole con raggio sunR. */
+float sunlight(vec3 P) {
+  float vis = 1.;
+  for (int k = 0; k < 6; k++) { if (k >= nOcc) break;
+    vec3 v = occ[k].xyz - P; float along = dot(v, sun); if (along <= 0.) continue;
+    float d = length(v - sun * along) / along, ro = occ[k].w / along; if (d >= ro + sunR) continue;
+    float c; if (d <= abs(ro - sunR)) c = ro >= sunR ? 1. : (ro * ro) / (sunR * sunR);
+    else { float a = acos(clamp((d*d + sunR*sunR - ro*ro) / (2.*d*sunR), -1., 1.)), b = acos(clamp((d*d + ro*ro - sunR*sunR) / (2.*d*ro), -1., 1.)); c = (sunR*sunR*(a - sin(2.*a)*.5) + ro*ro*(b - sin(2.*b)*.5)) / (3.14159265*sunR*sunR); }
+    vis *= 1. - c;
+  }
+  return vis;
+}
 void main() {
   #include <logdepthbuf_fragment>
   vec3 N = normalize(vN), V = normalize(-vV), base; float d = dot(N, sun), spec = 0.;
@@ -49,11 +62,14 @@ void main() {
     vec3 P = vV - center; float dn = dot(sun, ringN), t = -dot(P, ringN) / dn;
     if (t > 0.) { float r = (length(P + sun * t) - ringR.x) / (ringR.y - ringR.x); if (r > 0. && r < 1.) light *= 1. - .8 * texture2D(ring, vec2(r, .5)).a; }
   #endif
-  vec3 col = base * (pow(light, .85) * 1.08 + .035) + spec * vec3(1., .95, .85);
+  float vis = nOcc > 0 ? sunlight(vV) : 1.; float lit = pow(light, .85);
+  vec3 col = base * (lit * vis * 1.08 + .035) + vis * spec * vec3(1., .95, .85);
+  // Luna nell'ombra della Terra: resta la luce rossa rifratta dall'atmosfera
+  col += blush * (1. - vis) * lit * base * vec3(.34, .085, .035);
   #ifdef EARTH
     col += texture2D(night, vUv).rgb * vec3(1.5, 1.35, 1.) * (1. - smoothstep(-.18, .06, d)) * (1. - .7 * cl);
   #endif
-  col += rim * pow(1. - max(dot(N, V), 0.), 3.) * smoothstep(-.25, .5, d);
+  col += rim * pow(1. - max(dot(N, V), 0.), 3.) * smoothstep(-.25, .5, d) * vis;
   gl_FragColor = vec4(col, 1.);
 }`;
 const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
@@ -65,7 +81,7 @@ export function bodyMaterial(o: Look): THREE.ShaderMaterial {
     map: { value: o.map ?? blank }, night: { value: o.night ?? blank }, clouds: { value: o.clouds ?? blank }, ring: { value: o.ring ?? blank },
     sun: { value: new THREE.Vector3(1, 0, 0) }, center: { value: new THREE.Vector3() }, ringN: { value: new THREE.Vector3(0, 1, 0) }, ringR: { value: new THREE.Vector2(...(o.ringR ?? [1, 2])) },
     c1: { value: new THREE.Color(o.c1 ?? '#8a8580') }, c2: { value: new THREE.Color(o.c2 ?? '#c4beb6') }, rim: { value: new THREE.Color(o.rim ?? '#000000') },
-    look: { value: new THREE.Vector4(...(o.look ?? [2.4, 0.35, 0, 0.6])) }, cloudShift: { value: 0 }, seed: { value: o.seed ?? 0 }
+    look: { value: new THREE.Vector4(...(o.look ?? [2.4, 0.35, 0, 0.6])) }, occ: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, nOcc: { value: 0 }, sunR: { value: 0.0047 }, blush: { value: 0 }, cloudShift: { value: 0 }, seed: { value: o.seed ?? 0 }
   } });
 }
 /** Alone dell'atmosfera, visto dall'esterno. */

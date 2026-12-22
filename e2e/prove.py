@@ -64,18 +64,35 @@ async def main():
         check('salto a una data', '1986' in await p.locator('.date').inner_text())
         await p.evaluate(f"{S}.go('s:25544')"); await p.wait_for_timeout(500); check('la ISS nel 1986 non viene inventata', 'valgono solo' in await p.locator('.toast').inner_text())
         await p.get_by_role('button', name='Adesso').click(); await p.wait_for_timeout(200)
+        # novità della 1.1
+        eye = f"(() => {{ const s = {S}; return [s.focus, s.jd]; }})()"
+        await p.get_by_role('button', name='Eventi').click(); await p.locator('.evs button', has_text='totale, 2 agosto 2027').click(); await land(p)
+        f, t = await p.evaluate(eye); check('eclissi del 2 agosto 2027', f == 'earth' and 2461619.8 < t < 2461620)
+        await p.locator('.evs button', has_text='Apophis').click(); await land(p); f, t = await p.evaluate(eye); check('passaggio di Apophis', f == 'a:99942' and 2462239 < t < 2462241 and 'Apophis' in await p.locator('.card').inner_text())
+        await p.locator('.evs button', has_text='La Terra attraversa').click(); await land(p); check('Perseidi: pannello e particelle', await p.locator('.pers').is_visible() and await p.evaluate(f'{S}.streamDots.visible'))
+        await p.locator('.pers').get_by_role('button', name='Da vicino').click(); await land(p); check('Perseidi: scie presso la Terra', await p.evaluate(f'{S}.streaks.visible'))
+        await p.locator('.pers').get_by_role('button', name='Dal cielo di casa').click(); await p.wait_for_timeout(400); check('cielo: notte delle Perseidi', '2027' in await p.locator('.date').inner_text() and await p.get_by_label('Il cielo da casa').is_visible())
+        await p.get_by_label('Luogo').select_option('Palermo'); check('cielo: cambio di città', 'Palermo' in await p.locator('.sky2 h2').inner_text())
+        await p.get_by_role('button', name='Adesso, dal vivo').click(); await p.wait_for_timeout(400); check('cielo: elenco della notte', await p.locator('.skyside .evs li').count() >= 2); await p.keyboard.press('Escape')
+        await p.get_by_role('button', name='Confronto').click(); await p.get_by_role('button', name='Rocciosi').click(); await p.wait_for_timeout(1500); check('confronto delle dimensioni', 'raggio 6378 km' in await p.locator('.fullfoot').inner_text())
+        await p.get_by_role('button', name='Raggiungi nello spazio').click(); await land(p); check('dal confronto alla Terra', await p.evaluate(f'{S}.focus') == 'earth')
+        await p.locator('.pers').get_by_label('Chiudi Perseidi').click()
         await p.get_by_role('button', name='Aiuto').click(); check('aiuto', await p.get_by_role('dialog').is_visible()); await p.keyboard.press('Escape')
 
         await p.evaluate('navigator.serviceWorker.ready'); await p.wait_for_timeout(2500); files = await p.evaluate("fetch('precache.json').then(r => r.json())"); await c.set_offline(True); await p.reload(); await p.wait_for_function(f'() => {S}', timeout=30000)
         tex = await p.evaluate("l => Promise.all(l.filter(f => f.startsWith('textures/')).map(f => fetch(f).then(r => r.ok, () => false))).then(r => r.filter(Boolean).length)", files)
-        check('offline: app e texture disponibili', tex == 13, str(tex)); await c.close()
+        check('offline: app e texture disponibili', tex == 45, str(tex)); await c.close()
 
         for name, vw, vh in (('telefono', 390, 844), ('telefono in orizzontale', 844, 390)):
             c, p = await open_page(b, errors, viewport={'width': vw, 'height': vh}, has_touch=True, is_mobile=True, device_scale_factor=2)
             over = await p.evaluate('document.documentElement.scrollWidth - innerWidth'); check(f'{name}: nessuno scorrimento laterale', over <= 0)
             await p.get_by_role('button', name='Corpi').tap(); await p.locator('.planet > button', has_text='Marte').tap(); await land(p); await p.wait_for_timeout(1200)
             m = await p.evaluate(f"(() => {{ const m = {S}.marks.find(m => m.b.id === 'mars'), c = document.querySelector('.side > *').getBoundingClientRect(); return [m.x, m.y, m.px, c.left, c.top]; }})()")
-            check(f'{name}: il pianeta non e\' coperto dalla scheda', m[1] + m[2] < m[4] + 8 or m[0] + m[2] < m[3] + 8, str([round(v) for v in m])); await c.close()
+            check(f'{name}: il pianeta non e\' coperto dalla scheda', m[1] + m[2] < m[4] + 8 or m[0] + m[2] < m[3] + 8, str([round(v) for v in m]))
+            for n, box in (('Confronto', '.compare'), ('Cielo', '.sky2')):
+                await p.get_by_role('button', name=n, exact=True).tap(); await p.wait_for_timeout(500); r = await p.evaluate(f"(() => {{ const r = document.querySelector('{box} .stagebox').getBoundingClientRect(); return [r.width, r.height, document.documentElement.scrollWidth - innerWidth]; }})()")
+                check(f'{name}: {n} ha spazio', min(r[:2]) > 180 and r[2] <= 0, str([round(v) for v in r])); await p.get_by_role('button', name='Chiudi', exact=True).tap()
+            await c.close()
         check('nessun errore nella pagina', not errors, '; '.join(errors[:3])); await b.close()
     print(f'\n{fails} prove non riuscite' if fails else '\nTutte le prove riuscite'); sys.exit(bool(fails))
 

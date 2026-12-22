@@ -1,8 +1,8 @@
 @echo off
-rem Avvia Sistema solare: installa le dipendenze la prima volta, compila e apre l'app nel browser.
+rem Avvia Sistema solare: installa le dipendenze se ne manca una, compila e apre l'app nel browser.
 cd /d "%~dp0"
-if not exist node_modules (
-  echo Prima installazione delle dipendenze...
+if not exist node_modules\astronomy-engine (
+  echo Installazione delle dipendenze...
   call npm install
   if errorlevel 1 goto errore
 )

@@ -1,4 +1,6 @@
-import { AU, J2000, RAD, TAU, add, eccentric, eqToEcl, fromRaDec, mul, orbitAxes, sub, cross, type Vec3 } from './math';
+import { AU, J2000, RAD, TAU, add, eccentric, eqToEcl, fromRaDec, mul, orbitAxes, cross, type Vec3 } from './math';
+
+import { preciseEarth, preciseMoon } from './precise';
 
 export type PlanetId = 'mercury' | 'venus' | 'earth' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune' | 'pluto';
 export interface Spin { /** polo: ascensione retta e declinazione (gradi), con variazione per secolo */ ra: number; dec: number; dra: number; ddec: number; /** meridiano zero e gradi al giorno */ w: number; dw: number }
@@ -33,14 +35,15 @@ export function conicPoint(c: Conic, E: number): Vec3 {
   const x = c.a * (Math.cos(E) - c.e), y = c.a * Math.sqrt(1 - c.e * c.e) * Math.sin(E);
   return [c.P[0] * x + c.Q[0] * y, c.P[1] * x + c.Q[1] * y, c.P[2] * x + c.Q[2] * y];
 }
-const MOON_SHARE = 1 / (1 + 81.30057);
 export function planetPosition(p: Planet, t: number): Vec3 {
-  const c = planetConic(p, t), v = conicPoint(c, eccentric(c.M, c.e));
-  return p.id === 'earth' ? sub(v, mul(moonPosition(t), MOON_SHARE)) : v;
+  if (p.id === 'earth') return preciseEarth(t);
+  const c = planetConic(p, t); return conicPoint(c, eccentric(c.M, c.e));
 }
 
-/** Luna: serie abbreviata dell'Astronomical Almanac (circa 0,3 gradi), riportata all'eclittica J2000. */
-export function moonPosition(t: number): Vec3 {
+/** Posizione della Luna rispetto alla Terra. */
+export const moonPosition = preciseMoon;
+/** Luna con la serie abbreviata dell'Astronomical Almanac (circa 0,3 gradi): veloce, serve solo a disegnare il percorso. */
+export function roughMoon(t: number): Vec3 {
   const T = (t - J2000) / 36525, s = (a: number, b: number) => Math.sin((a + b * T) * RAD), c = (a: number, b: number) => Math.cos((a + b * T) * RAD);
   const lon = 218.32 + 481267.881 * T + 6.29 * s(135, 477198.87) - 1.27 * s(259.3, -413335.36) + 0.66 * s(235.7, 890534.22) + 0.21 * s(269.9, 954397.74) - 0.19 * s(357.5, 35999.05) - 0.11 * s(186.5, 966404.03) - 1.397 * T;
   const lat = 5.13 * s(93.3, 483202.02) + 0.28 * s(228.2, 960400.89) - 0.28 * s(318.3, 6003.15) - 0.17 * s(217.6, -407332.21);

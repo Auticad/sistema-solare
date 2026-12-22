@@ -3,7 +3,7 @@ import { eciToGeodetic, gstime, propagate } from 'satellite.js';
 import hz from './horizons.json';
 import { COMETS, cometPoint, cometPosition, reach } from '../src/engine/comets';
 import { AU, RAD, dot, len, mul, sub, unit, type Vec3 } from '../src/engine/math';
-import { MOONS, moonAxes, moonOffset, moonsOf } from '../src/engine/moons';
+import { MOONS, meanOffset, moonAxes, moonOffset, moonsOf } from '../src/engine/moons';
 import { PLANETS, bodyAxes, obliquity, planetPosition } from '../src/engine/planets';
 import { Satellites, parseTle, satOffset } from '../src/engine/satellites';
 import { tdb, toJd, toMs } from '../src/engine/time';
@@ -21,7 +21,7 @@ describe('pianeti e Horizons', () => {
 });
 describe('lune e Horizons', () => {
   // tolleranza in gradi: Iperione ha moto caotico, Imalia e' una luna irregolare perturbata dal Sole
-  const TOL: Record<string, number> = { 607: 25, 506: 100, 301: 0.5, 501: 2, 502: 3, 608: 2.5, 601: 1.5, 609: 2 };
+  const TOL: Record<string, number> = { 607: 25, 506: 100, 301: 0.01, 501: 0.05, 502: 0.05, 503: 0.05, 504: 0.05, 608: 2.5, 601: 1.5, 609: 2 };
   for (const [id, t, ...v] of rows.filter((r) => Number(r[0]) % 100 < 99 && Number(r[0]) > 300)) it(`luna ${id} al giorno ${t}`, () => {
     const p = moonOffset(MOONS.find((m) => m.id === Number(id))!, t);
     expect(angle(p, v)).toBeLessThan(TOL[id] ?? 0.8);
@@ -29,7 +29,7 @@ describe('lune e Horizons', () => {
   it('il catalogo ha 461 lune', () => { expect(MOONS).toHaveLength(461); expect(moonsOf('saturn')).toHaveLength(292); expect(moonsOf('earth')[0].name).toBe('Luna'); });
   it('la posizione sta sempre sull\'orbita disegnata', () => {
     for (const m of MOONS.filter((x) => x.id !== 301)) {
-      const t = 2461400, { P, Q } = moonAxes(m, t), v = moonOffset(m, t), x = dot(v, P) / m.a + m.e, y = dot(v, Q) / (m.a * Math.sqrt(1 - m.e ** 2));
+      const t = 2461400, { P, Q } = moonAxes(m, t), v = meanOffset(m, t), x = dot(v, P) / m.a + m.e, y = dot(v, Q) / (m.a * Math.sqrt(1 - m.e ** 2));
       expect(x * x + y * y).toBeCloseTo(1, 6);
     }
   });

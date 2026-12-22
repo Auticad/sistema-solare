@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import starsRaw from '../data/stelle.json';
+import { ASTEROIDS, APPROACHES, Cloud, DWARFS, asteroidConic, asteroidPosition, classOf, flyby, guessDiameter, type Asteroid } from '../engine/asteroids';
 import { COMETS, cometMagnitude, cometPoint, reach, universal, type Comet } from '../engine/comets';
 import { AU, J2000, RAD, TAU, add, cross, dot, eccentric, eqToEcl, fromRaDec, len, mul, sub, unit, type Vec3 } from '../engine/math';
 import { MOONS, moonAxes, moonOffset, moonsOf, type Moon } from '../engine/moons';
-import { PLANETS, SUN, bodyAxes, conicPoint, moonPosition, obliquity, planetConic, planetPosition, type Planet, type PlanetId, type Spin } from '../engine/planets';
+import { PLANETS, SUN, bodyAxes, conicPoint, moonPosition, obliquity, planetConic, planetPosition, roughMoon, type Planet, type PlanetId, type Spin } from '../engine/planets';
+import { SWIFT_TUTTLE, Stream, relativeVelocity, zhr } from '../engine/perseids';
 import { GROUPS, Satellites, VALID_DAYS, satOffset, type Sat } from '../engine/satellites';
 import { JD_MAX, JD_MIN, clampJd, tdb, toJd } from '../engine/time';
 import type { Prefs } from '../storage';
 import { craftFor, craftSize } from './craft';
-import { DEFAULT_MOON, MOON_LOOKS, PLUTO } from './looks';
+import { ASTEROID_LOOK, ASTEROID_MAPS, DEFAULT_MOON, IMAGINED, MAPPED, MOON_LOOKS, PARTIAL, PLUTO } from './looks';
 import { bodyMaterial, dotsMaterial, haloMaterial, ringMaterial, starsMaterial } from './shaders';
 
 /** Secondi simulati per ogni secondo reale. */
@@ -19,7 +21,7 @@ const RINGS: Partial<Record<PlanetId, [number, number][]>> = { // raggio in km, 
   neptune: [[41900, 0.08], [53200, 0.16], [62932, 0.24]]
 };
 const SATURN_RING: [number, number] = [68300, 140750];
-const FOV = 45, MAXN = 2 + PLANETS.length + MOONS.length + COMETS.length + 400;
+const FOV = 45, MAXN = 2 + PLANETS.length + MOONS.length + COMETS.length + ASTEROIDS.length + 400;
 /** Tratto di traiettoria disegnato per ogni cometa, in giorni prima e dopo la data. */
 const ARC = 240;
 const ORBIT_N = 256, MOON_N = 128, TAILS = 90, RAYS = 7;
@@ -28,8 +30,8 @@ const smooth = (u: number) => u * u * (3 - 2 * u), clamp01 = (v: number) => Math
 
 const REGULAR_SPAN = new Map<PlanetId, number>(PLANETS.map((p) => [p.id, Math.max(0, ...moonsOf(p.id).filter((m) => m.regular).map((m) => m.a))]));
 
-export type Kind = 'sole' | 'pianeta' | 'luna' | 'satellite' | 'cometa';
-interface Body { id: string; kind: Kind; name: string; color: THREE.Color; radius: number; planet?: Planet; moon?: Moon; sat?: Sat; comet?: Comet; index: number }
+export type Kind = 'sole' | 'pianeta' | 'luna' | 'satellite' | 'cometa' | 'asteroide';
+interface Body { id: string; kind: Kind; name: string; color: THREE.Color; radius: number; planet?: Planet; moon?: Moon; sat?: Sat; comet?: Comet; ast?: Asteroid; index: number }
 interface Mark { b: Body; x: number; y: number; px: number; dist: number; prio: number; name: boolean }
 interface Fly { t: number; ta: number; tb: number; d0: number; dm: number; d1: number; pan: Vec3; yaw0: number; yaw1: number; pitch0: number; pitch1: number }
 
@@ -39,7 +41,7 @@ export class Space {
   private renderer: THREE.WebGLRenderer; private scene = new THREE.Scene(); private camera = new THREE.PerspectiveCamera(FOV, 1, 1e-4, 1e12);
   private yaw = -1.15; private pitch = 0.62; private dist = 9 * AU; private fly: Fly | null = null; private spinV = { x: 0, y: 0 };
   private w = 1; private h = 1; /** centro e misure della zona non coperta dai pannelli */ private free = { x: 0.5, y: 0.5, w: 1, h: 1 }; private left = 0; private cx = 0.5; private cy = 0.5; private last = 0; private raf = 0; private dead = false;
-  private planetPos = new Map<string, Vec3>(); private off = new Map<string, Vec3 | null>(); private cometPos = new Map<string, Vec3>(); private inside = new Set<string>();
+  private planetPos = new Map<string, Vec3>(); private off = new Map<string, Vec3 | null>(); private cometPos = new Map<string, Vec3>(); private astPos = new Map<string, Vec3>(); private inside = new Set<string>();
   private cam: Vec3 = [0, 0, 0]; private right: Vec3 = [1, 0, 0]; private up: Vec3 = [0, 0, 1]; private fwd: Vec3 = [0, 1, 0]; private pxk = 1;
   private meshes = new Map<string, { mesh: THREE.Mesh; axis: THREE.LineSegments; extra: THREE.Object3D[]; spinT: number }>();
   private crafts = new Map<string, THREE.Group>(); private textures = new Map<string, THREE.Texture>();
@@ -47,6 +49,8 @@ export class Space {
   private planetLines!: THREE.LineSegments; private focusLine!: THREE.LineSegments; private satLines!: THREE.LineSegments; private lunaLine!: THREE.LineSegments; private tails!: THREE.LineSegments;
   private moonLines = new Map<PlanetId, { regular: THREE.LineSegments; minor: THREE.LineSegments; at: number }>();
   private cometLines: THREE.LineSegments | null = null; private cometsAt = NaN; private cometsMode = ''; private cometT = NaN;
+  private cloud = new Cloud(); private cloudDots!: THREE.Points; private stream: Stream | null = null; private streamDots!: THREE.Points; private streamLine!: THREE.LineSegments; private streaks!: THREE.LineSegments; private seeds = new Float64Array(0); private streakV: { at: number; v: Vec3 } | null = null;
+  /** Fermo mentre e' aperta una vista a tutto schermo. */ hold = false;
   private glow!: THREE.Sprite; private stars!: THREE.Points; private geos: THREE.BufferGeometry[] = []; private lumps: THREE.BufferGeometry[] = []; private axisGeo!: THREE.BufferGeometry;
   private labels = new Map<string, HTMLButtonElement>(); private subs = new Set<() => void>(); private version = 0; private lastTick = 0; private backSpeed: number | null = null;
 
@@ -70,6 +74,7 @@ export class Space {
     put({ id: 'sun', kind: 'sole', name: 'Sole', color: '#ffd873', radius: SUN.radius });
     for (const p of PLANETS) put({ id: p.id, kind: 'pianeta', name: p.name, color: p.color, radius: p.radius, planet: p });
     for (const m of MOONS) put({ id: `m:${m.id}`, kind: 'luna', name: m.name, color: MOON_LOOKS[m.id]?.c2 ?? (m.id === 301 ? '#d8d6d2' : '#a7a39c'), radius: m.radius ?? 2, moon: m });
+    for (const a of ASTEROIDS) put({ id: a.id, kind: 'asteroide', name: a.name, color: a.cls === 'TNO' || a.cls === 'CEN' ? '#b9b2ff' : a.cls === 'TJN' ? '#9cc3ea' : ['MBA', 'IMB', 'OMB'].includes(a.cls) ? '#e2cd9c' : '#ff9d6b', radius: (a.diameter ?? (guessDiameter(a.H)[0] + guessDiameter(a.H)[1]) / 2) / 2, ast: a });
     for (const c of COMETS) put({ id: c.id, kind: 'cometa', name: c.name, color: '#8fe6d2', radius: 2, comet: c });
     for (const s of this.sats.list) put({ id: s.id, kind: 'satellite', name: s.name, color: s.star ? '#fbdc4c' : s.group === 'gps' || s.group === 'galileo' ? '#f0a26b' : '#ff8f7a', radius: craftSize(s.id), sat: s });
   }
@@ -114,6 +119,16 @@ export class Space {
     for (const [k, s] of [['position', 3], ['tint', 4], ['size', 1]] as const) dg.setAttribute(k, new THREE.BufferAttribute(new Float32Array(MAXN * s), s).setUsage(THREE.DynamicDrawUsage));
     this.dots = new THREE.Points(dg, dotsMaterial()); this.dots.frustumCulled = false; this.dots.renderOrder = 5; this.scene.add(this.dots);
 
+    const points = (n: number, order: number) => {
+      const g = new THREE.BufferGeometry(); for (const [k, z] of [['position', 3], ['tint', 4], ['size', 1]] as const) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * z), z).setUsage(k === 'position' ? THREE.DynamicDrawUsage : THREE.StaticDrawUsage));
+      const p = new THREE.Points(g, dotsMaterial()); p.frustumCulled = false; p.renderOrder = order; p.visible = false; this.scene.add(p); return p;
+    };
+    this.cloudDots = points(this.cloud.n, 3); const ct = this.cloudDots.geometry.attributes.tint.array as Float32Array, cs = this.cloudDots.geometry.attributes.size.array as Float32Array;
+    for (let j = 0; j < this.cloud.n; j++) { const g = this.cloud.group[j]; ct.set([[0.85, 0.74, 0.52, 0.5], [0.56, 0.72, 0.9, 0.6], [1, 0.6, 0.4, 0.42], [0.7, 0.67, 0.95, 0.8]][g], j * 4); cs[j] = g === 3 ? 1.6 : 1.1; }
+    this.streamDots = points(9000, 4); const st = this.streamDots.geometry.attributes.tint.array as Float32Array, ss = this.streamDots.geometry.attributes.size.array as Float32Array;
+    for (let j = 0; j < 9000; j++) { st.set([1, 0.93, 0.72, 0.34 + 0.4 * ((j * 7919) % 100) / 100], j * 4); ss[j] = 0.7 + ((j * 104729) % 100) / 90; }
+    this.streamLine = this.lines(400); this.streaks = this.lines(1200); this.streaks.visible = false;
+
     const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d')!, gr = x.createRadialGradient(128, 128, 0, 128, 128, 128);
     for (const [o, a] of [[0, 1], [0.1, 0.62], [0.22, 0.26], [0.5, 0.07], [1, 0]]) gr.addColorStop(o, `rgba(255,${Math.round(214 + 30 * a)},${Math.round(140 + 90 * a)},${a})`);
     x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
@@ -125,7 +140,7 @@ export class Space {
     if (id === 'sun') { mat = bodyMaterial({ map: this.tex('sun.jpg'), star: true }); geo = this.geos[0]; }
     else if (b.planet) {
       geo = this.geos[0]; const rim: Record<string, string> = { venus: '#6b5a34', earth: '#3f78d8', mars: '#5a3424', jupiter: '#2c2621', saturn: '#2c2820', uranus: '#2a5d66', neptune: '#2a4ea8' };
-      mat = id === 'pluto' ? bodyMaterial({ ...PLUTO, seed: 4.2 }) : bodyMaterial({ map: this.tex(`${id}.jpg`), rim: rim[id], ...(id === 'earth' ? { night: this.tex('earth_night.jpg'), clouds: this.tex('earth_clouds.jpg') } : {}), ...(id === 'saturn' ? { ring: this.tex('saturn_ring.png'), ringR: SATURN_RING } : {}) });
+      mat = id === 'pluto' ? bodyMaterial({ map: this.tex('lune/pluto.jpg'), rim: PLUTO.rim }) : bodyMaterial({ map: this.tex(`${id}.jpg`), rim: rim[id], ...(id === 'earth' ? { night: this.tex('earth_night.jpg'), clouds: this.tex('earth_clouds.jpg') } : {}), ...(id === 'saturn' ? { ring: this.tex('saturn_ring.png'), ringR: SATURN_RING } : {}) });
       if (id === 'earth' || id === 'venus') { const h = new THREE.Mesh(this.geos[1], haloMaterial(id === 'earth' ? '#5b9bff' : '#8a7442')); h.scale.setScalar(1.025); extra.push(h); }
       if (id === 'saturn') { const r = new THREE.Mesh(new THREE.RingGeometry(SATURN_RING[0], SATURN_RING[1], 256, 1).rotateX(-Math.PI / 2), ringMaterial(this.tex('saturn_ring.png'), SATURN_RING, b.radius)); r.renderOrder = 2; extra.push(r); }
       const thin = RINGS[id as PlanetId];
@@ -134,8 +149,10 @@ export class Space {
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 4));
         extra.push(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })));
       }
+    } else if (b.ast) {
+      const f = ASTEROID_MAPS[b.ast.des]; mat = f ? bodyMaterial({ map: this.tex(`lune/${f}.jpg`) }) : bodyMaterial({ ...ASTEROID_LOOK(b.ast.cls), seed: (b.index % 97) * 0.31 }); if (b.radius < 180 && !f) geo = this.lumps[b.index % 6];
     } else {
-      const n = b.moon!.id; mat = n === 301 ? bodyMaterial({ map: this.tex('moon.jpg') }) : bodyMaterial({ ...DEFAULT_MOON[b.moon!.planet], ...MOON_LOOKS[n], seed: (n % 97) * 0.37 });
+      const n = b.moon!.id; mat = n === 301 ? bodyMaterial({ map: this.tex('moon.jpg') }) : MAPPED.has(n) ? bodyMaterial({ map: this.tex(`lune/${n}.jpg`), rim: MOON_LOOKS[n]?.rim }) : bodyMaterial({ ...DEFAULT_MOON[b.moon!.planet], ...MOON_LOOKS[n], seed: (n % 97) * 0.37 });
       if (b.radius < 150) geo = this.lumps[n % 6];
     }
     const mesh = new THREE.Mesh(geo, mat), axis = new THREE.LineSegments(this.axisGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true }));
@@ -149,6 +166,11 @@ export class Space {
   private blurred(period: number) { return Math.abs(this.rate()) / 86400 / 60 / period > 0.2; }
   private posOf(b: Body): Vec3 | null {
     if (b.kind === 'sole') return [0, 0, 0]; if (b.planet) return this.planetPos.get(b.id)!;
+    if (b.ast) {
+      let v = this.astPos.get(b.id); if (v) return v; const t = tdb(this.jd), f = flyby(b.ast.des, t); v = asteroidPosition(b.ast, t);
+      if (f) { const near = add(this.planetPos.get('earth')!, mul(f.at, this.prefs.scale)); v = add(mul(v, 1 - f.weight), mul(near, f.weight)); }
+      this.astPos.set(b.id, v); return v;
+    }
     if (b.comet) return this.cometPos.get(b.id) ?? (this.computeComet(b.comet), this.cometPos.get(b.id)!);
     const o = this.offset(b); return o && add(this.planetPos.get(b.moon ? b.moon.planet : 'earth')!, mul(o, this.prefs.scale));
   }
@@ -157,7 +179,7 @@ export class Space {
   }
   private computeComet(c: Comet) { this.cometPos.set(c.id, cometPoint(c, universal(c, tdb(this.jd) - c.tp))); }
   private compute() {
-    const t = tdb(this.jd); this.off.clear();
+    const t = tdb(this.jd); this.off.clear(); this.astPos.clear();
     for (const p of PLANETS) this.planetPos.set(p.id, planetPosition(p, t));
     if (!(Math.abs(t - this.cometT) < 0.02)) { this.cometT = t; this.cometPos.clear(); if (this.prefs.comets !== 'no') for (const c of COMETS) this.computeComet(c); }
     else { const f = this.bodies.get(this.focus); if (f?.comet) this.computeComet(f.comet); }
@@ -166,7 +188,7 @@ export class Space {
   // ---------- ciclo ----------
   private loop = (now: number) => {
     if (this.dead) return; this.raf = requestAnimationFrame(this.loop);
-    const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.step(dt); this.draw();
+    const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.step(dt); if (!this.hold) this.draw();
     if (now - this.lastTick > 220) { this.lastTick = now; this.emit(); }
   };
   private step(dt: number) {
@@ -224,6 +246,14 @@ export class Space {
       const b = this.bodies.get(s.id)!, at = this.posOf(b); if (!at) continue;
       handle(b, sub(at, this.cam), s.star ? 5.5 : 2.8, clamp01((near - 9) / 12), s.star ? 55 : 5, s.star);
     }
+    // asteroidi con un nome, e nube degli altri
+    const far = clamp01((Math.log10(this.dist) - 7) / 0.8);
+    if (P.asteroids || focusBody.ast) for (const a of ASTEROIDS) {
+      const sel = a.id === this.focus; if (!sel && !P.asteroids) continue; const b = this.bodies.get(a.id)!, rel = sub(this.posOf(b)!, this.cam), dwarf = DWARFS.has(a.des), close = flyby(a.des, t) !== null;
+      const alpha = sel ? 1 : Math.max(far * 0.95, close ? 0.9 : 0, clamp01(((b.radius * k * this.pxk) / len(rel) - 0.3) / 0.4)); if (alpha <= 0) continue;
+      handle(b, rel, dwarf ? 4.5 : 2.8, alpha, dwarf ? 52 : 20 + b.radius / 40, close || ((dwarf || b.radius > 200) && far > 0.6));
+    }
+    this.drawCloud(t, far); this.drawStream(t, k, e.rel, e.d, home === 'earth');
     // comete
     this.updateComets(t); let tail = 0; const tp = this.tails.geometry.attributes.position.array as Float32Array, tc = this.tails.geometry.attributes.color.array as Float32Array;
     for (const c of COMETS) {
@@ -247,17 +277,57 @@ export class Space {
   }
   /** Vero quando si guarda il sistema da lontano: solo allora hanno senso le orbite delle lune irregolari. */
   private wide(p: PlanetId, d: number) { return (REGULAR_SPAN.get(p)! * this.prefs.scale * this.pxk) / d < 0.36 * Math.min(this.w, this.h); }
+  private drawCloud(t: number, far: number) {
+    const on = this.prefs.asteroids && far > 0.02; this.cloudDots.visible = on; if (!on) return; this.cloud.update(t);
+    const p = this.cloudDots.geometry.attributes.position.array as Float32Array, s = this.cloud.pos, [x, y, z] = this.cam;
+    for (let j = 0; j < p.length; j += 3) { p[j] = s[j] - x; p[j + 1] = s[j + 2] - z; p[j + 2] = y - s[j + 1]; } this.cloudDots.geometry.attributes.position.needsUpdate = true;
+  }
+  /** Sciame delle Perseidi: particelle lungo l'orbita e, vicino alla Terra, la pioggia nella direzione vera. */
+  private drawStream(t: number, k: number, earth: Vec3, d: number, home: boolean) {
+    const on = this.prefs.perseids, wide = on && this.dist > 2e6; this.streamDots.visible = wide; this.streamLine.visible = wide; this.streaks.visible = false; if (!on) return;
+    if (wide) {
+      this.stream ??= new Stream(); this.stream.update(t); const p = this.streamDots.geometry.attributes.position.array as Float32Array, s = this.stream.pos, [x, y, z] = this.cam;
+      for (let j = 0; j < p.length; j += 3) { p[j] = s[j] - x; p[j + 1] = s[j + 2] - z; p[j + 2] = y - s[j + 1]; } this.streamDots.geometry.attributes.position.needsUpdate = true;
+      const q = this.streamLine.geometry.attributes.position.array as Float32Array, c = this.streamLine.geometry.attributes.color.array as Float32Array, S = reach(SWIFT_TUTTLE, 40); let i = 0, prev: Vec3 | null = null;
+      for (let j = 0; j <= 200; j++) { const v = (j / 200) * 2 - 1, at = sub(cometPoint(SWIFT_TUTTLE, S * v * Math.abs(v)), this.cam); if (prev) { q.set(T3(prev), i * 3); q.set(T3(at), i * 3 + 3); c.set([1, 0.86, 0.5, 0.5, 1, 0.86, 0.5, 0.5], i * 4); i += 2; } prev = at; }
+      this.commit(this.streamLine, i);
+    }
+    const rate = zhr(t); if (!home || d > 1.5e6 * k || rate < 1 || Math.abs(this.rate()) > 700) return;
+    if (!this.seeds.length) this.seeds = Float64Array.from({ length: 1800 }, (_, j) => ((Math.sin(j * 127.1 + 11.7) * 43758.5453) % 1 + 1) % 1);
+    if (!this.streakV || Math.abs(this.streakV.at - t) > 0.5) this.streakV = { at: t, v: relativeVelocity(t) };
+    const v = this.streakV.v, dir = unit(v), box = 44 * 6378, n = Math.round(600 * Math.min(1, rate / 100)), q = this.streaks.geometry.attributes.position.array as Float32Array, c = this.streaks.geometry.attributes.color.array as Float32Array, sec = (this.jd - 2461000) * 86400;
+    for (let j = 0; j < n; j++) {
+      const o = [0, 1, 2].map((a) => ((((this.seeds[j * 3 + a] * box + v[a] * sec) % box) + box) % box) - box / 2) as Vec3, r = len(o) / 6378, near = clamp01((3.2 - r) / 2), a = (0.42 + 0.55 * near) * clamp01((22 - r) / 9);
+      q.set(T3(add(earth, mul(o, k))), j * 6); q.set(T3(add(earth, mul(sub(o, mul(dir, 4200 + 3200 * near)), k))), j * 6 + 3); c.set([1, 0.95, 0.78, a, 1, 0.8, 0.45, 0], j * 8);
+    }
+    this.commit(this.streaks, n * 2);
+  }
+
+  /** Corpi che possono fare ombra su b: le lune su un pianeta, il pianeta e le lune grandi su una luna. */
+  private shade(m: THREE.ShaderMaterial, b: Body, rel: Vec3) {
+    const u = m.uniforms, k = this.prefs.scale, at = add(this.cam, rel), sunD = len(at), sun = unit(mul(at, -1)); let n = 0; u.sunR.value = SUN.radius / sunD; u.blush.value = b.id === 'm:301' ? 1 : 0;
+    const put = (o: Vec3, R: number) => { // o: posizione rispetto a b
+      const along = dot(o, sun); if (n >= 6 || along <= 0) return; const miss = len(sub(o, mul(sun, along))); if (miss > (R + b.radius * k) + along * u.sunR.value * 1.1) return;
+      (u.occ.value as THREE.Vector4[])[n++].set(...new THREE.Vector3(...T3(add(rel, o))).applyMatrix4(this.camera.matrixWorldInverse).toArray(), R);
+    };
+    if (b.planet) { for (const x of moonsOf(b.planet.id)) if ((x.radius ?? 0) > 100) put(mul(this.offset(this.bodies.get(`m:${x.id}`)!)!, k), x.radius! * k); }
+    else if (b.moon) { const h = this.bodies.get(b.moon.planet)!, o = this.offset(b)!; put(mul(o, -k), h.radius * k * (b.id === 'm:301' ? 1.012 : 1)); if (b.radius > 1000) for (const x of moonsOf(b.moon.planet)) if (x !== b.moon && (x.radius ?? 0) > 1000) put(mul(sub(this.offset(this.bodies.get(`m:${x.id}`)!)!, o), k), x.radius! * k); }
+    u.nOcc.value = n;
+  }
   /** Con le dimensioni ingrandite le lune piu' lontane finirebbero fra le orbite dei pianeti: non si mostrano. */
   private fits(m: Moon) { return m.a * this.prefs.scale < 0.12 * planetConic(PLANETS.find((p) => p.id === m.planet)!, this.jd).a; }
 
   private showBody(b: Body, rel: Vec3, t: number) {
     const m = this.meshFor(b), k = this.prefs.scale, spin: Spin | undefined = b.kind === 'sole' ? SUN.spin : b.planet?.spin; let ax: { x: Vec3; y: Vec3; z: Vec3 }, r = b.radius, rp = b.planet?.polar ?? r;
     if (spin) { if (!this.blurred(360 / Math.abs(spin.dw)) || Number.isNaN(m.spinT)) m.spinT = t; ax = bodyAxes(spin, t, m.spinT); }
+    else if (b.ast) { const w = b.ast.rotation ? ((((t - J2000) * 24) / b.ast.rotation) % 1) * TAU : 0; ax = { x: [Math.cos(w), Math.sin(w), 0], y: [-Math.sin(w), Math.cos(w), 0], z: [0, 0, 1] }; if (b.ast.des === '4') rp = r * 0.8; }
     else { const o = this.offset(b)!, x = unit(mul(o, -1)), q = b.moon!.id === 301 ? null : moonAxes(b.moon!, t); let z = q ? cross(q.P, q.Q) : bodyAxes(PLANETS[2].spin, t).z; if (!q) z = eqToEcl(fromRaDec(269.9949, 66.5392)); const y = unit(cross(z, x)); ax = { x, y, z: cross(x, y) }; }
     const X = new THREE.Vector3(...T3(ax.x)), Y = new THREE.Vector3(...T3(ax.z)), Z = new THREE.Vector3(...T3(mul(ax.y, -1))), at = new THREE.Vector3(...T3(rel)), set = (o: THREE.Object3D, sx: number, sy: number) => { o.matrix.makeBasis(X, Y, Z).scale(new THREE.Vector3(sx, sy, sx)).setPosition(at); o.matrixWorldNeedsUpdate = true; o.visible = true; };
     if (!spin && b.radius < 150) rp = r; set(m.mesh, r * k, rp * k); set(m.axis, r * k, rp * k); m.axis.visible = this.prefs.axes;
     const sun = this.viewDir(unit(mul(add(this.cam, rel), -1))), center = at.clone().applyMatrix4(this.camera.matrixWorldInverse), north = this.viewDir(ax.z);
     const feed = (o: THREE.Object3D) => { const u = ((o as THREE.Mesh).material as THREE.ShaderMaterial).uniforms; if (!u) return; u.sun?.value.copy(sun); u.center?.value.copy(center); u.ringN?.value.copy(north); u.ringR?.value.set(SATURN_RING[0] * k, SATURN_RING[1] * k); if (u.R) u.R.value = r * k; if (u.cloudShift) u.cloudShift.value = ((t - J2000) * 0.013) % 1; };
+    if (b.ast?.des === '136108') m.mesh.matrix.multiply(new THREE.Matrix4().makeScale(1.48, 0.66, 1.09)); // Haumea e' un ellissoide allungato
+    if (b.kind !== 'sole') this.shade(m.mesh.material as THREE.ShaderMaterial, b, rel);
     feed(m.mesh); for (const o of m.extra) { const ball = (o as THREE.Mesh).geometry === this.geos[1]; if (ball) set(o, r * k * 1.025, rp * k * 1.025); else set(o, k, k); feed(o); }
   }
   private showCraft(b: Body, rel: Vec3, used: Set<string>) {
@@ -297,8 +367,8 @@ export class Space {
       for (const [o, on] of [[l.regular, show], [l.minor, show && P.minor && home === id && k <= 10 && this.wide(id, s.d)]] as const) { o.visible = on; o.position.set(...T3(s.rel)); o.scale.setScalar(k); }
     }
     // Luna: percorso calcolato con la stessa serie della posizione
-    const e = systems.get('earth')!, showLuna = P.orbits && (384400 * k * this.pxk) / e.d > 26;
-    this.commit(this.lunaLine, showLuna ? this.trail(this.lunaLine, 0, 160, (u) => add(e.rel, mul(moonPosition(t + u * 13.66), k)), this.bodies.get('m:301')!.color, 0.16, 0.7) : 0);
+    const lunaShift = sub(moonPosition(t), roughMoon(t)), e = systems.get('earth')!, showLuna = P.orbits && (384400 * k * this.pxk) / e.d > 26;
+    this.commit(this.lunaLine, showLuna ? this.trail(this.lunaLine, 0, 160, (u) => add(e.rel, mul(add(roughMoon(t + u * 13.66), lunaShift), k)), this.bodies.get('m:301')!.color, 0.16, 0.7) : 0);
     // satelliti con un nome, piu' quello scelto
     n = 0; const near = this.pxk * 6800 * k / e.d;
     if (P.orbits && P.sats && near > 30) for (const s of this.sats.list.filter((x) => x.star || x.id === f.id).slice(0, 5)) {
@@ -309,6 +379,10 @@ export class Space {
     // corpo scelto: cometa o luna, ricalcolata con precisione attorno alla posizione attuale
     n = 0;
     if (P.orbits && f.comet) { const c = f.comet, s = universal(c, t - c.tp), S = Math.max(reach(c, 45), Math.abs(s)), sh = mul(this.cam, -1); n = this.trail(this.focusLine, 0, ORBIT_N, (u) => { const v = c.period && c.alpha > 0 && reach(c, 45) >= Math.PI / Math.sqrt(c.alpha) * 0.999 ? s + (u * Math.PI) / Math.sqrt(c.alpha) : u < 0 ? s + u * (S + s) : s + u * (S - s); return add(cometPoint(c, v), sh); }, f.color, 0.45, 1); }
+    else if (P.orbits && f.ast) {
+      const c = asteroidConic(f.ast, t), E = eccentric(c.M, c.e), pass = flyby(f.ast.des, t), sh = sub(sub(this.posOf(f)!, conicPoint(c, E)), this.cam);
+      n = pass && pass.weight === 1 ? this.trail(this.focusLine, 0, ORBIT_N, (u) => { const x = flyby(f.ast!.des, t + u * 3.5); return x && add(e.rel, mul(x.at, k)); }, f.color, 0.45, 1) : this.trail(this.focusLine, 0, ORBIT_N, (u) => add(conicPoint(c, E + u * Math.PI), sh), f.color, 0.45, 1);
+    }
     else if (P.orbits && f.moon && f.moon.id !== 301) { const m = f.moon, { P: A, Q: B } = moonAxes(m, t), E = eccentric((m.el[6] + m.el[7] * (t - m.el[0])) * RAD, m.e), g = { a: m.a * k, e: m.e, P: A, Q: B, M: 0 }, s = systems.get(m.planet)!.rel; n = this.trail(this.focusLine, 0, ORBIT_N, (u) => add(s, conicPoint(g, E + u * Math.PI)), f.color, 0.35, 1); }
     this.commit(this.focusLine, n);
   }
@@ -356,7 +430,7 @@ export class Space {
   }
 
   // ---------- comandi ----------
-  resize(w: number, h: number) { this.w = Math.max(1, w); this.h = Math.max(1, h); const r = Math.min(2, devicePixelRatio || 1); this.renderer.setPixelRatio(r); this.renderer.setSize(this.w, this.h, false); this.camera.aspect = this.w / this.h; this.camera.updateProjectionMatrix(); (this.dots.material as THREE.ShaderMaterial).uniforms.dpr.value = r; (this.stars.material as THREE.ShaderMaterial).uniforms.dpr.value = r; }
+  resize(w: number, h: number) { this.w = Math.max(1, w); this.h = Math.max(1, h); const r = Math.min(2, devicePixelRatio || 1); this.renderer.setPixelRatio(r); this.renderer.setSize(this.w, this.h, false); this.camera.aspect = this.w / this.h; this.camera.updateProjectionMatrix(); for (const o of [this.dots, this.cloudDots, this.streamDots]) (o.material as THREE.ShaderMaterial).uniforms.dpr.value = r; (this.stars.material as THREE.ShaderMaterial).uniforms.dpr.value = r; }
   /** Zona visibile fra i pannelli, in pixel: il corpo scelto sta al suo centro. */
   setFree(l: number, t: number, w: number, h: number) { this.left = l; this.free = { x: (l + w / 2) / this.w, y: (t + h / 2) / this.h, w: Math.max(120, w), h: Math.max(120, h) }; }
   /** Quanto allontanarsi perche' cio' che entra nell'altezza intera entri nella zona libera. */
@@ -370,13 +444,13 @@ export class Space {
     if (!to) { this.say(`${b.name}: i dati orbitali valgono solo entro ${VALID_DAYS} giorni dalla loro data. Torna ad «Adesso».`); return; }
     this.place(); const looking = add(this.cam, mul(this.fwd, this.dist)), pan = sub(looking, to), d1 = dist ?? this.niceDist(b), gap = len(pan), dm = Math.max(this.dist, d1, gap > Math.max(this.dist, d1) * 0.6 ? gap * 1.15 : 0);
     let yaw1 = view?.yaw ?? this.yaw, pitch1 = view?.pitch ?? (b.id === 'sun' && dist ? 0.62 : Math.max(-0.5, Math.min(0.5, this.pitch * 0.45)));
-    if (!view && !dist && b.kind !== 'sole' && !b.comet) { const s = unit(mul(to, -1)); yaw1 = Math.atan2(s[1], s[0]) + 0.75; if (b.id === 'saturn') pitch1 = this.litSide(yaw1); } // dal lato illuminato, con un po' d'ombra
+    if (!view && (!dist || b.ast) && b.kind !== 'sole' && !b.comet) { const s = unit(mul(to, -1)); yaw1 = Math.atan2(s[1], s[0]) + 0.75; if (b.id === 'saturn') pitch1 = this.litSide(yaw1); } // dal lato illuminato, con un po' d'ombra
     yaw1 = this.yaw + ((yaw1 - this.yaw + Math.PI * 3) % TAU + TAU) % TAU - Math.PI;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.fly = { t: calm ? 99 : 0, ta: dm > this.dist * 1.05 ? Math.min(1.5, 0.35 + 0.16 * Math.log(dm / this.dist)) : 0, tb: Math.min(3, 0.8 + 0.17 * Math.log(dm / d1)), d0: this.dist, dm, d1, pan, yaw0: this.yaw, yaw1, pitch0: this.pitch, pitch1 };
     this.focus = id; this.spinV = { x: 0, y: 0 };
     // da vicino il tempo veloce renderebbe illeggibile la rotazione
-    const cap = b.sat ? 1 : b.kind === 'pianeta' || b.kind === 'luna' ? 3 : 8;
+    const cap = b.sat ? 1 : b.kind === 'pianeta' || b.kind === 'luna' || b.kind === 'asteroide' ? 3 : 8;
     if (!dist && this.speed > cap) { this.backSpeed ??= this.speed; this.speed = cap; this.say(`Tempo rallentato: ${SPEEDS[cap][1]}`); }
     else if (cap === 8 && this.backSpeed !== null) { this.speed = this.backSpeed; this.backSpeed = null; }
     this.emit();
@@ -384,6 +458,14 @@ export class Space {
   /** Altezza della camera dal lato illuminato degli anelli di Saturno. */
   private litSide(yaw: number) { const z = bodyAxes(PLANETS[5].spin, tdb(this.jd)).z, s = Math.sign(-dot(this.planetPos.get('saturn')!, z)), side = (p: number) => s * dot([Math.cos(p) * Math.cos(yaw), Math.cos(p) * Math.sin(yaw), Math.sin(p)], z); return side(0.34) > side(-0.34) ? 0.34 : -0.34; }
   private sunnyYaw(id: string) { const p = this.planetPos.get(id)!; return Math.atan2(-p[1], -p[0]) + 0.75; }
+  /** Porta la scena a un istante e inquadra un corpo guardandolo dalla direzione data. */
+  show(jd: number, id: string, dist: number, from: Vec3 | null, speed: number) {
+    if (this.prefs.scale !== 1) this.prefs = { ...this.prefs, scale: 1 };
+    this.jd = clampJd(jd); this.playing = true; this.reverse = false; this.backSpeed = null; this.speed = speed; this.cometT = NaN; this.compute(); const d = from && unit(from);
+    this.go(id, dist * (id === 'sun' ? Math.max(1, (0.9 * this.h) / this.free.w) : this.narrow), d ? { yaw: Math.atan2(d[1], d[0]), pitch: Math.asin(Math.max(-1, Math.min(1, d[2]))) } : undefined); this.speed = speed; this.backSpeed = null; this.emit();
+  }
+  /** Direzione da un corpo verso un altro all'istante dato. */
+  direction(a: string, b: string, jd: number): Vec3 { const keep = this.jd; this.jd = jd; this.compute(); const v = unit(sub(this.posOf(this.bodies.get(b)!)!, this.posOf(this.bodies.get(a)!)!)); this.jd = keep; this.compute(); return v; }
   overview(au = 9) { this.go('sun', au * AU * Math.max(1, (0.9 * this.h) / this.free.w), { yaw: this.yaw, pitch: 0.62 }); }
   /** Inquadra un pianeta insieme alle sue lune principali. */
   system(id: string) { const p = this.bodies.get(id); if (!p?.planet) return; const l = moonsOf(p.planet.id), top = l.filter((m) => (m.radius ?? 0) > 190), a = Math.max(...(top.length ? top : l.filter((m) => m.regular)).map((m) => m.a), p.radius * 4); this.go(id, a * this.prefs.scale * 2.7 * this.narrow, { yaw: this.sunnyYaw(id), pitch: id === 'saturn' ? this.litSide(this.sunnyYaw(id)) * 1.4 : 0.5 }); }
@@ -443,13 +525,19 @@ export class Space {
     if (b.moon) {
       const m = b.moon, o = this.offset(b)!, v = len(sub(moonOffset(m, t + 0.0005), o)) / 43.2, host = this.bodies.get(m.planet)!.name, earth = m.planet === 'earth';
       rows.push(['Raggio medio', m.radius ? km(m.radius) : 'non misurato'], [earth ? 'Distanza dalla Terra' : `Distanza da ${host}`, km(len(o))], ['Velocità orbitale', `${num(v, 2)} km/s`], ['Rivoluzione', days(m.period)], ['Inclinazione orbita', `${num(Math.abs(m.i), 1)}°${m.i > 90 ? ', moto retrogrado' : ''}`], ['Eccentricità', num(m.e, 3)]);
-      return { b, type: earth ? 'Luna della Terra' : `Luna di ${host}`, rows, note: m.quality === 0 ? 'Orbita reale; il punto dell\'orbita in cui si trova oggi è indicativo.' : undefined };
+      return { b, type: earth ? 'Luna della Terra' : `Luna di ${host}`, rows, note: m.quality === 0 ? 'Orbita reale; il punto dell\'orbita in cui si trova oggi è indicativo.' : PARTIAL.has(m.id) ? 'Mappa parziale: le sonde hanno ripreso solo una parte della superficie, il resto è completato a mano.' : undefined };
     }
     if (b.sat) {
       const s = b.sat, o = this.offset(b); if (!o) return { b, type: GROUPS[s.group], rows: [['Posizione', 'data fuori intervallo']], note: `I dati orbitali valgono entro ${VALID_DAYS} giorni.` };
       const a = bodyAxes(PLANETS[2].spin, t), u = unit(o), la = Math.asin(dot(u, a.z)) / RAD, lo = Math.atan2(dot(u, a.y), dot(u, a.x)) / RAD, n = satOffset(s, this.jd + 1 / 86400) ?? o, ground = 6378.137 - 21.385 * Math.sin(la * RAD) ** 2;
       rows.push(['Quota', km(len(o) - ground)], ['Velocità', `${num(len(sub(n, o)), 2)} km/s`], ['Un giro in', days(s.period)], ['Sopra', `${num(Math.abs(la), 1)}° ${la >= 0 ? 'N' : 'S'}, ${num(Math.abs(lo), 1)}° ${lo >= 0 ? 'E' : 'O'}`], ['Dati orbitali del', new Date((s.epoch - 2440587.5) * 864e5).toLocaleDateString('it-IT')]);
       return { b, type: `Satellite: ${GROUPS[s.group].toLowerCase()}`, rows };
+    }
+    if (b.ast) {
+      const a = b.ast, at = this.posOf(b)!, v = len(sub(asteroidPosition(a, t + 0.01), asteroidPosition(a, t))) / 864, [lo, hi] = guessDiameter(a.H), size = (d: number) => (d < 2 ? `${num(d * 1000)} m` : `${num(d, d < 20 ? 1 : 0)} km`), next = APPROACHES.find((x) => x.des === a.des && x.jd > this.jd - 1), near = len(sub(at, this.planetPos.get('earth')!));
+      rows.push(['Diametro', a.diameter ? size(a.diameter) : `${size(lo)} - ${size(hi)}, stimato`], ['Distanza dal Sole', au(len(at))], ['Distanza dalla Terra', near < 5e6 ? km(near) : au(near)], ['Velocità orbitale', `${num(v, 1)} km/s`], ['Rivoluzione', days(a.period)]);
+      if (a.rotation) rows.push(['Rotazione', days(a.rotation / 24)]); rows.push(['Inclinazione orbita', `${num(a.i, 1)}°`]); if (next) rows.push(['Passaggio vicino', new Date((next.jd - 2440587.5) * 864e5).toLocaleDateString('it-IT')], ['A una distanza di', km(next.km)]);
+      return { b, type: classOf(a), rows, note: IMAGINED.has(a.des) ? 'Aspetto di fantasia: nessuna sonda lo ha mai fotografato da vicino.' : ASTEROID_MAPS[a.des] ? 'Mappa dalle immagini della sonda. L\'orientamento dell\'asse non è quello reale.' : 'Superficie e forma sono generate, con dimensione reale.' };
     }
     const c = b.comet!, at = this.posOf(b)!, r = len(at) / AU, d = len(sub(at, this.planetPos.get('earth')!)) / AU, v = len(sub(cometPoint(c, universal(c, t + 0.01 - c.tp)), at)) / 864, mag = cometMagnitude(c, r, d); let tp = c.tp; if (c.period) tp += c.period * Math.round((t - tp) / c.period);
     rows.push(['Distanza dal Sole', au(r * AU)], ['Distanza dalla Terra', au(d * AU)], ['Velocità', `${num(v, 1)} km/s`], [tp > t ? 'Al perielio il' : 'Perielio passato il', new Date((tp - 2440587.5) * 864e5).toLocaleDateString('it-IT')], ['Distanza minima', au(c.q * AU)], ['Orbita', c.period && c.period < 365250 ? `chiusa, ${days(c.period)}` : 'quasi parabolica'], ['Inclinazione', `${num(c.i, 1)}°`]); if (mag !== null) rows.push(['Magnitudine stimata', num(mag, 1)]);

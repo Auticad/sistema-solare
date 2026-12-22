@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ASTEROIDS, DWARFS } from '../engine/asteroids';
 import { COMETS, COMETS_DATE } from '../engine/comets';
 import { AU, len } from '../engine/math';
 import { moonsOf } from '../engine/moons';
@@ -32,6 +33,9 @@ export function Bodies({ space, onPick, onClose }: { space: Space; onPick: (id: 
           <h3>Satelliti della Terra</h3>
           <ul>{space.sats.list.filter((x) => x.star).map((x) => <Item at={at} key={x.id} id={x.id} name={x.name} />)}</ul>
           {(Object.keys(GROUPS) as Group[]).map((g) => { const l = space.sats.list.filter((x) => x.group === g && !x.star); return l.length ? <details key={g} className="flat"><summary>{GROUPS[g]} ({l.length})</summary><ul>{l.map((x) => <Item at={at} key={x.id} id={x.id} name={x.name} />)}</ul></details> : null; })}
+          <h3>Pianeti nani e asteroidi</h3>
+          <ul>{ASTEROIDS.filter((a) => DWARFS.has(a.des)).map((a) => <Item at={at} key={a.id} id={a.id} name={a.name} extra={a.diameter ? `${Math.round(a.diameter)} km` : undefined} />)}</ul>
+          {([['Fascia principale', ['MBA', 'IMB', 'OMB']], ['Vicini alla Terra', ['APO', 'AMO', 'ATE', 'IEO']], ['Troiani, centauri e oltre Nettuno', ['TJN', 'CEN', 'TNO']]] as [string, string[]][]).map(([n, c]) => { const l = ASTEROIDS.filter((a) => c.includes(a.cls) && !DWARFS.has(a.des)).sort((a, b) => a.H - b.H); return <details key={n} className="flat"><summary>{n} ({l.length})</summary><ul>{l.map((a) => <Item at={at} key={a.id} id={a.id} name={a.name} extra={a.diameter ? (a.diameter < 1 ? `${Math.round(a.diameter * 1000)} m` : `${Math.round(a.diameter)} km`) : undefined} />)}</ul></details>; })}
           <h3>Comete in viaggio</h3>
           <ul>{comets.slice(0, 12).map(({ c, r }) => <Item at={at} key={c.id} id={c.id} name={c.name} extra={au(r)} />)}</ul>
           <details className="flat"><summary>Altre {comets.length - 12}, dalla più vicina al Sole</summary><ul>{comets.slice(12).map(({ c, r }) => <Item at={at} key={c.id} id={c.id} name={c.name} extra={au(r)} />)}</ul></details>

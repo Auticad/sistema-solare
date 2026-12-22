@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Space, SPEEDS } from './render/space';
 import { toJd, toMs } from './engine/time';
-import { SCALES, load, save, type Prefs } from './storage';
+import { PLACES, type Place } from './engine/sky';
+import { SCALES, load, loadPlace, save, savePlace, type Prefs } from './storage';
 import { Bodies } from './ui/Bodies';
+import { Compare } from './ui/Compare';
+import { Events } from './ui/Events';
 import { Help } from './ui/Help';
+import { PerseidsPanel, perseidsFromAbove } from './ui/Perseids';
+import { Sky } from './ui/Sky';
 
 const two = (n: number) => String(n).padStart(2, '0');
 const localInput = (jd: number) => { const d = new Date(toMs(jd)); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`; };
@@ -31,8 +36,11 @@ export function App() {
 function Controls({ space }: { space: Space }) {
   useSyncExternalStore(space.subscribe, space.getVersion);
   const wide = matchMedia('(min-width: 1000px)').matches;
-  const [list, setList] = useState(wide), [show, setShow] = useState(false), [help, setHelp] = useState(false), [card, setCard] = useState(true), [data, setData] = useState(wide), [editing, setEditing] = useState<string | null>(null);
+  const [left, setLeft] = useState<'corpi' | 'eventi' | null>(wide ? 'corpi' : null), setList = (v: boolean) => setLeft(v ? 'corpi' : null), [over, setOver] = useState<'confronto' | 'cielo' | null>(null), [place, setPlaceState] = useState<Place>(() => loadPlace(PLACES[0])), [show, setShow] = useState(false), [help, setHelp] = useState(false), [card, setCard] = useState(true), [data, setData] = useState(wide), [editing, setEditing] = useState<string | null>(null);
   const prefs = space.prefs, set = (p: Partial<Prefs>) => { const v = { ...prefs, ...p }; save(v); space.setPrefs(v); };
+  const setPlace = (p: Place) => { savePlace(p); setPlaceState(p); };
+  useEffect(() => { space.hold = over !== null; return () => { space.hold = false; }; }, [over, space]);
+  const openSky = (jd?: number) => { if (jd !== undefined) { space.setJd(jd); space.setSpeed(2); } else if (space.speed > 2) space.setSpeed(2); if (!space.playing) space.toggle(); setOver('cielo'); };
   const [toast, setToast] = useState('');
   useEffect(() => { if (!space.notice) return; setToast(space.notice); space.notice = ''; }, [space.notice, space]);
   useEffect(() => { if (!toast) return; const id = window.setTimeout(() => setToast(''), 4200); return () => window.clearTimeout(id); }, [toast]);
@@ -44,11 +52,11 @@ function Controls({ space }: { space: Space }) {
       if (wide) { const a = l?.right ?? 0, b = c?.left ?? W; space.setFree(a, top, b - a, foot - top); } else space.setFree(0, top, W, Math.min(foot, c?.top ?? foot) - top);
     };
     fit(); window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit);
-  }, [space, space.focus, list, show, card, data, wide]);
+  }, [space, space.focus, left, show, card, data, wide, prefs.perseids]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement; if (el.closest('input, select, dialog') || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement; if (el.closest('input, select, dialog, .full') || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key; if (k === ' ' && el.closest('button, summary')) return;
       const act: Record<string, () => void> = { ' ': () => space.toggle(), ArrowLeft: () => space.nudge(0.09, 0), ArrowRight: () => space.nudge(-0.09, 0), ArrowUp: () => space.nudge(0, 0.07), ArrowDown: () => space.nudge(0, -0.07), '+': () => space.zoom(0.8), '-': () => space.zoom(1.25), '.': () => space.setSpeed(space.speed + 1), ',': () => space.setSpeed(space.speed - 1), Home: () => space.overview(), r: () => space.flip(), n: () => space.now() };
       const f = act[k] ?? act[k.toLowerCase()]; if (f) { e.preventDefault(); f(); }
@@ -64,18 +72,22 @@ function Controls({ space }: { space: Space }) {
       <header>
         <h1>Sistema solare</h1>
         <div className="group">
-          <button className="btn" aria-expanded={list} onClick={() => { setList(!list); if (!wide) setShow(false); }}>Corpi</button>
+          <button className="btn" aria-expanded={left === 'corpi'} onClick={() => { setLeft(left === 'corpi' ? null : 'corpi'); if (!wide) setShow(false); }}>Corpi</button>
+          <button className="btn" aria-expanded={left === 'eventi'} onClick={() => { setLeft(left === 'eventi' ? null : 'eventi'); if (!wide) setShow(false); }}>Eventi</button>
+          <button className="btn" onClick={() => setOver('confronto')}>Confronto</button>
+          <button className="btn" onClick={() => openSky()}>Cielo</button>
           <button className="btn" aria-expanded={show} onClick={() => { setShow(!show); if (!wide) setList(false); }}>Mostra</button>
-          <button className="btn" onClick={() => space.overview()}>Vista generale</button>
-          <button className="btn" onClick={() => setHelp(true)}>Aiuto</button>
+          <button className="btn minor" onClick={() => space.overview()}>Vista generale</button>
+          <button className="btn minor" onClick={() => setHelp(true)}>Aiuto</button>
         </div>
       </header>
 
-      {list && <Bodies space={space} onPick={pick} onClose={() => setList(false)} />}
+      {left === 'eventi' && <Events space={space} place={place} onClose={() => setLeft(null)} onSky={(jd) => { if (!wide) setLeft(null); openSky(jd); }} onPerseids={(peak) => { set({ perseids: true }); perseidsFromAbove(space, peak); if (!wide) setLeft(null); setShow(false); }} />}
+      {left === 'corpi' && <Bodies space={space} onPick={pick} onClose={() => setList(false)} />}
 
       <div className="side">
         {show && <section className="panel show" aria-label="Che cosa mostrare">
-          {([['orbits', 'Orbite e traiettorie'], ['axes', 'Assi di rotazione'], ['names', 'Nomi'], ['minor', 'Lune irregolari'], ['sats', 'Satelliti artificiali']] as const).map(([k, l]) =>
+          {([['orbits', 'Orbite e traiettorie'], ['axes', 'Assi di rotazione'], ['names', 'Nomi'], ['minor', 'Lune irregolari'], ['sats', 'Satelliti artificiali'], ['asteroids', 'Asteroidi'], ['perseids', 'Sciame delle Perseidi']] as const).map(([k, l]) =>
             <label key={k} className="check"><input type="checkbox" checked={prefs[k]} onChange={(e) => set({ [k]: e.target.checked })} />{l}</label>)}
           <p className="legend">Comete</p>
           <div className="seg" role="group" aria-label="Comete">{([['no', 'Nessuna'], ['giove', 'Entro Giove'], ['tutte', 'Entro Nettuno']] as const).map(([v, l]) => <button key={v} aria-pressed={prefs.comets === v} onClick={() => set({ comets: v })}>{l}</button>)}</div>
@@ -83,7 +95,8 @@ function Controls({ space }: { space: Space }) {
           <div className="seg" role="group" aria-label="Dimensioni dei corpi">{SCALES.map((v) => <button key={v} aria-pressed={prefs.scale === v} onClick={() => set({ scale: v })}>{v === 1 ? 'Reali' : `× ${v}`}</button>)}</div>
           <p className="small">{prefs.scale === 1 ? 'Dimensioni e distanze sono nella stessa scala.' : `Ogni corpo, con le orbite delle sue lune, è ${prefs.scale} volte più grande: le proporzioni fra i corpi restano reali, le distanze dal Sole pure.`}</p>
         </section>}
-        {card && (wide || !show) && <section className="panel card" aria-label="Scheda del corpo scelto">
+        {prefs.perseids && !show && <PerseidsPanel space={space} onClose={() => set({ perseids: false })} onSky={openSky} />}
+        {card && (wide || !show) && (wide || !prefs.perseids) && <section className="panel card" aria-label="Scheda del corpo scelto">
           <div className="top"><div><p className="kind">{info.type}</p><h2>{info.b.name}</h2></div><button className="x" aria-label="Chiudi scheda" onClick={() => setCard(false)}>×</button></div>
           {data && <dl>{info.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
           {data && info.note && <p className="small">{info.note}</p>}
@@ -93,6 +106,7 @@ function Controls({ space }: { space: Space }) {
             {info.b.id !== 'sun' && <button className="btn" onClick={() => space.go(info.b.id)}>Avvicina</button>}
             {info.b.moon && <button className="btn" onClick={() => space.system(info.b.moon!.planet)}>{info.b.moon.planet === 'earth' ? 'Vai alla Terra' : `Vai a ${space.bodies.get(info.b.moon.planet)!.name}`}</button>}
             {info.b.sat && <button className="btn" onClick={() => space.go(info.b.id, 21000 * prefs.scale)}>Vedi l'orbita</button>}
+            {info.b.ast && <button className="btn" onClick={() => space.go(info.b.id, Math.max(5, info.b.ast!.a * 3.2) * 149597870)}>Vedi l'orbita</button>}
             {info.b.comet && <button className="btn" onClick={() => space.go(info.b.id, 9 * 149597870)}>Vedi la traiettoria</button>}
           </div>
         </section>}
@@ -111,6 +125,8 @@ function Controls({ space }: { space: Space }) {
           <label className="speed"><span>{SPEEDS[space.speed][1]}</span><input type="range" min={0} max={SPEEDS.length - 1} step={1} value={space.speed} aria-label="Velocità del tempo" aria-valuetext={SPEEDS[space.speed][1]} onChange={(e) => space.setSpeed(+e.target.value)} /></label>
         </div>
       </footer>
+      {over === 'confronto' && <Compare onClose={() => setOver(null)} onGo={(id) => { setOver(null); space.go(id); }} />}
+      {over === 'cielo' && <Sky space={space} place={place} onPlace={setPlace} onClose={() => setOver(null)} />}
       {toast && <p className="toast" role="status">{toast}</p>}
       {help && <Help onClose={() => setHelp(false)} />}
     </>

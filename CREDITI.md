@@ -5,12 +5,20 @@ La licenza MIT copre il codice di questo progetto. Il resto ha licenze e fonti p
 | Materiale | File | Fonte | Condizioni |
 | --- | --- | --- | --- |
 | Mappe di Sole, pianeti, Luna, nubi e anelli | `public/textures/` | [Solar System Scope](https://www.solarsystemscope.com/textures/), da immagini NASA | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); le immagini JPEG sono state ricompresse |
+| Mappe di lune, Plutone, Cerere, Vesta, Eris e Haumea | `public/textures/lune/` | [Stellarium](https://github.com/Stellarium/stellarium/tree/master/textures): Oleg Pluton (Helleformer), Kexitt, Snowfall, MrSpace43, FarGetaNik, Magenta Meteorite; David Seal (NASA/JPL) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) per gli autori, pubblico dominio per NASA/JPL; mappe ridimensionate, ricompresse e in parte combinate |
+| Mappa di Callisto | `public/textures/lune/504.jpg` | John van Vliet, da immagini NASA/JPL/USGS, tramite Stellarium | CC BY-SA: anche la versione ricompressa resta con questa licenza |
+| Mappe di Dione ed Encelado | `public/textures/lune/` | NASA/JPL/SSI, CICLOPS, tramite Stellarium | pubblico dominio |
+| Mappe di Giapeto e Bennu, dettaglio di Io, Europa, Ganimede e Fobos | `public/textures/lune/` | [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources) | libere, senza copyright secondo NASA |
+| Posizioni di Terra, Luna e lune galileiane, eclissi | libreria `astronomy-engine` | [Astronomy Engine](https://github.com/cosinekitty/astronomy), Don Cross | MIT |
+| Asteroidi e passaggi ravvicinati | `src/data/asteroidi.json` | [NASA/JPL, SBDB](https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html), [Close Approach Data](https://ssd-api.jpl.nasa.gov/doc/cad.html) e Horizons | dati pubblici |
 | Elementi orbitali dei pianeti | `src/engine/planets.ts` | [NASA/JPL, Approximate Positions of the Planets](https://ssd.jpl.nasa.gov/planets/approx_pos.html) | dati pubblici |
 | Orbite e raggi delle lune | `src/data/lune.json` | [NASA/JPL, Planetary Satellite Mean Elements](https://ssd.jpl.nasa.gov/sats/elem/) e [Horizons](https://ssd.jpl.nasa.gov/horizons/) | dati pubblici |
 | Comete | `src/data/comete.json` | [NASA/JPL, Small-Body Database](https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html) | dati pubblici |
 | Raggi, poli e rotazioni | `src/engine/planets.ts` | [NAIF, pck00011.tpc](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc) | dati pubblici |
 | Satelliti artificiali | `src/data/satelliti.json` | [CelesTrak](https://celestrak.org/) | non riscaricare lo stesso gruppo più di una volta ogni due ore |
 | Stelle fino alla magnitudine 6 | `src/data/stelle.json` | [d3-celestial](https://github.com/ofrohn/d3-celestial) | BSD a 3 clausole, testo qui sotto |
+| Costellazioni | `src/data/costellazioni.json` | [d3-celestial](https://github.com/ofrohn/d3-celestial), nomi in italiano | BSD a 3 clausole, testo qui sotto |
+| Perseidi: radiante, velocità, massimo | `src/engine/perseids.ts` | [International Meteor Organization](https://www.imo.net/) | valori pubblicati |
 | Caratteri Barlow | pacchetti `@fontsource` | Barlow | OFL 1.1 |
 
 ## Licenza di d3-celestial

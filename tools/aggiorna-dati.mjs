@@ -1,4 +1,4 @@
-// Riscarica comete (NASA/JPL) e satelliti artificiali (CelesTrak): npm run dati
+// Riscarica comete e passaggi di asteroidi (NASA/JPL) e satelliti artificiali (CelesTrak): npm run dati
 // CelesTrak chiede di non riscaricare lo stesso gruppo più di una volta ogni due ore.
 // Con --da <cartella> legge le risposte già salvate invece della rete (comete.json, stations.tle, ...).
 import fs from 'node:fs';
@@ -10,6 +10,8 @@ const jd = Date.now() / 86400000 + 2440587.5;
 // comete con perielio in una finestra di circa 16 anni attorno a oggi
 const window_ = JSON.stringify({ AND: [`tp|RG|${Math.round(jd - 2900)}|${Math.round(jd + 3100)}`] });
 const COMETS = `https://ssd-api.jpl.nasa.gov/sbdb_query.api?fields=full_name,e,q,i,om,w,tp,per,M1,K1&sb-kind=c&full-prec=true&sb-cdata=${encodeURIComponent(window_)}`;
+// asteroidi oltre circa 100 metri che passano entro 0,05 au nei prossimi tre anni
+const PASSES = 'https://ssd-api.jpl.nasa.gov/cad.api?date-min=now&date-max=%2B1100&dist-max=0.05&h-max=22&diameter=true&fullname=true';
 const OUT = path.resolve(import.meta.dirname, '../src/data');
 const at = process.argv.indexOf('--da'), local = at > 0 ? process.argv[at + 1] : null;
 
@@ -46,6 +48,10 @@ for (const row of raw.data) {
   comets.push([name, +e.toFixed(8), +q.toFixed(8), +i.toFixed(5), +om.toFixed(5), +w.toFixed(5), +tp.toFixed(4), e < 1 && per ? +per.toFixed(3) : null, M1, K1]);
 }
 
+const cad = JSON.parse(await get(PASSES, 'cad.raw')), col = (r, n) => r[cad.fields.indexOf(n)];
+if (!Array.isArray(cad.data) || cad.data.length < 10) throw new Error('Elenco passaggi inatteso: lascio i dati attuali.');
+const passes = cad.data.map((r) => [col(r, 'des'), col(r, 'fullname').trim().replace(/\s+/g, ' '), +(+col(r, 'jd')).toFixed(5), Math.round(col(r, 'dist') * 149597870.7), +(+col(r, 'v_rel')).toFixed(2), +col(r, 'h'), col(r, 'diameter') ? +col(r, 'diameter') : null]);
+
 const sats = new Map();
 for (const g of GROUPS) {
   const lines = (await get(TLE(g), `${g.replace('-ops', '')}.tle`)).split(/\r?\n/);
@@ -61,4 +67,6 @@ if (!sats.has('25544')) throw new Error('Manca la ISS: lascio i dati attuali.');
 
 fs.writeFileSync(path.join(OUT, 'comete.json'), JSON.stringify({ aggiornate: new Date().toISOString().slice(0, 10), dati: comets }));
 fs.writeFileSync(path.join(OUT, 'satelliti.json'), JSON.stringify({ aggiornati: new Date().toISOString().slice(0, 10), dati: [...sats.values()] }));
-console.log(`Comete: ${comets.length}. Satelliti artificiali: ${sats.size}. Ora esegui npm run build.`);
+const rocks = JSON.parse(fs.readFileSync(path.join(OUT, 'asteroidi.json'), 'utf8'));
+fs.writeFileSync(path.join(OUT, 'asteroidi.json'), JSON.stringify({ ...rocks, aggiornati: new Date().toISOString().slice(0, 10), passaggi: passes }));
+console.log(`Comete: ${comets.length}. Passaggi di asteroidi: ${passes.length}. Satelliti artificiali: ${sats.size}. Ora esegui npm run build.`);

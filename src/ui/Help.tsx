@@ -12,6 +12,12 @@ export function Help({ onClose }: { onClose: () => void }) {
           <li>Trascina per girare la vista, usa la rotella o due dita per avvicinarti.</li>
           <li>Tocca un corpo o il suo nome per raggiungerlo. «Con le lune» inquadra il pianeta con le lune principali.</li>
         </ul>
+        <h3>Le viste</h3>
+        <ul>
+          <li><b>Eventi</b>: eclissi, ombre delle lune su Giove, Perseidi e asteroidi in avvicinamento. Tocca una riga per andare nel posto e nel momento giusti.</li>
+          <li><b>Confronto</b>: i corpi affiancati nella stessa scala.</li>
+          <li><b>Cielo</b>: che cosa si vede dalla tua città, con pianeti, costellazioni e passaggi della ISS. La posizione resta sul dispositivo.</li>
+        </ul>
         <h3>Tastiera</h3>
         <ul>
           <li><kbd>Spazio</kbd> pausa, <kbd>,</kbd> e <kbd>.</kbd> velocità, <kbd>R</kbd> inverte il tempo, <kbd>N</kbd> torna ad adesso.</li>
@@ -24,14 +30,17 @@ export function Help({ onClose }: { onClose: () => void }) {
         <p>La metà gialla dell'asse indica il polo nord secondo la convenzione dell'Unione astronomica internazionale, la riga chiara è l'equatore.</p>
         <h3>Quanto sono precise le posizioni</h3>
         <ul>
-          <li>Pianeti: elementi JPL validi dal 1800 al 2050, con errori di pochi centesimi o decimi di grado.</li>
-          <li>Lune principali: agganciate alle effemeridi JPL Horizons. Per le lune minori l'orbita è quella vera, il punto in cui si trovano oggi è indicativo.</li>
+          <li>Terra, Luna e lune galileiane di Giove: teorie precise, con errori sotto 0,05 gradi. Da qui vengono le eclissi.</li>
+          <li>Altri pianeti: elementi JPL validi dal 1800 al 2050, con errori sotto 0,2 gradi.</li>
+          <li>Altre lune principali: agganciate alle effemeridi JPL Horizons. Per le lune minori l'orbita è quella vera, il punto in cui si trovano oggi è indicativo.</li>
           <li>Satelliti artificiali: modello SGP4 con dati CelesTrak, validi entro 30 giorni.</li>
           <li>Comete: orbite JPL con perielio tra il 2019 e il 2035.</li>
+          <li>Asteroidi: orbite JPL. I nove passaggi più interessanti seguono la traiettoria calcolata da Horizons; gli altri sono solo in elenco.</li>
+          <li>Perseidi: orbita e direzione delle meteore sono vere, il numero all'ora è un modello indicativo.</li>
         </ul>
         <p>Quando il tempo corre troppo, i corpi più rapidi spariscono: farebbero più di un quinto di giro a ogni fotogramma.</p>
         <h3>Superfici</h3>
-        <p>Sole, pianeti e Luna usano le mappe di Solar System Scope (CC BY 4.0), basate su immagini NASA. Plutone e le altre lune hanno superfici generate, con colori indicativi. I satelliti artificiali sono modelli semplificati in scala.</p>
+        <p>Sole, pianeti e Luna usano le mappe di Solar System Scope (CC BY 4.0), basate su immagini NASA. Le lune maggiori, Plutone, Cerere, Vesta e Bennu usano mappe ricavate dalle foto delle sonde (NASA/JPL e autori di Stellarium, CC BY 4.0). Dove nessuna sonda ha fotografato, per esempio Eris e Haumea, la superficie è inventata: la scheda lo segnala. I satelliti artificiali sono modelli semplificati in scala.</p>
         <button className="btn main" onClick={onClose}>Ho capito</button>
       </div>
     </dialog>
