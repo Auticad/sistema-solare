@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Space, SPEEDS } from './render/space';
 import { toJd, toMs } from './engine/time';
+import { nearestPeak, nextPeak, showerOf, SHOWERS } from './engine/showers';
 import { PLACES, type Place } from './engine/sky';
 import { SCALES, load, loadPlace, save, savePlace, type Prefs } from './storage';
 import { Bodies } from './ui/Bodies';
 import { Compare } from './ui/Compare';
 import { Events } from './ui/Events';
 import { Help } from './ui/Help';
-import { PerseidsPanel, perseidsFromAbove } from './ui/Perseids';
+import { ShowersPanel, showerFromAbove } from './ui/Showers';
 import { Sky } from './ui/Sky';
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -52,7 +53,7 @@ function Controls({ space }: { space: Space }) {
       if (wide) { const a = l?.right ?? 0, b = c?.left ?? W; space.setFree(a, top, b - a, foot - top); } else space.setFree(0, top, W, Math.min(foot, c?.top ?? foot) - top);
     };
     fit(); window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit);
-  }, [space, space.focus, left, show, card, data, wide, prefs.perseids]);
+  }, [space, space.focus, left, show, card, data, wide, prefs.shower]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -65,7 +66,7 @@ function Controls({ space }: { space: Space }) {
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, [space]);
 
-  const d = new Date(toMs(space.jd)), info = space.info(), many = info.b.planet && info.b.planet.id !== 'mercury' && info.b.planet.id !== 'venus';
+  const shower = showerOf(prefs.shower), d = new Date(toMs(space.jd)), info = space.info(), many = info.b.planet && info.b.planet.id !== 'mercury' && info.b.planet.id !== 'venus';
   const pick = (id: string) => { space.go(id); if (!wide) setList(false); };
   return (
     <>
@@ -82,21 +83,22 @@ function Controls({ space }: { space: Space }) {
         </div>
       </header>
 
-      {left === 'eventi' && <Events space={space} place={place} onClose={() => setLeft(null)} onSky={(jd) => { if (!wide) setLeft(null); openSky(jd); }} onPerseids={(peak) => { set({ perseids: true }); perseidsFromAbove(space, peak); if (!wide) setLeft(null); setShow(false); }} />}
+      {left === 'eventi' && <Events space={space} place={place} onClose={() => setLeft(null)} onSky={(jd) => { if (!wide) setLeft(null); openSky(jd); }} onShower={(s, peak) => { set({ shower: s.id }); showerFromAbove(space, peak); if (!wide) setLeft(null); setShow(false); }} />}
       {left === 'corpi' && <Bodies space={space} onPick={pick} onClose={() => setList(false)} />}
 
       <div className="side">
         {show && <section className="panel show" aria-label="Che cosa mostrare">
-          {([['orbits', 'Orbite e traiettorie'], ['axes', 'Assi di rotazione'], ['names', 'Nomi'], ['minor', 'Lune irregolari'], ['sats', 'Satelliti artificiali'], ['asteroids', 'Asteroidi'], ['perseids', 'Sciame delle Perseidi']] as const).map(([k, l]) =>
+          {([['orbits', 'Orbite e traiettorie'], ['axes', 'Assi di rotazione'], ['names', 'Nomi'], ['minor', 'Lune irregolari'], ['sats', 'Satelliti artificiali'], ['probes', 'Sonde spaziali'], ['asteroids', 'Asteroidi']] as const).map(([k, l]) =>
             <label key={k} className="check"><input type="checkbox" checked={prefs[k]} onChange={(e) => set({ [k]: e.target.checked })} />{l}</label>)}
+          <label className="check pick">Sciame meteorico <select value={prefs.shower ?? ''} onChange={(e) => { const s = showerOf(e.target.value); set({ shower: s?.id ?? null }); if (s) { setShow(false); showerFromAbove(space, nextPeak(s, space.jd)); } }}><option value="">Nessuno</option>{SHOWERS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
           <p className="legend">Comete</p>
           <div className="seg" role="group" aria-label="Comete">{([['no', 'Nessuna'], ['giove', 'Entro Giove'], ['tutte', 'Entro Nettuno']] as const).map(([v, l]) => <button key={v} aria-pressed={prefs.comets === v} onClick={() => set({ comets: v })}>{l}</button>)}</div>
           <p className="legend">Dimensioni</p>
           <div className="seg" role="group" aria-label="Dimensioni dei corpi">{SCALES.map((v) => <button key={v} aria-pressed={prefs.scale === v} onClick={() => set({ scale: v })}>{v === 1 ? 'Reali' : `× ${v}`}</button>)}</div>
           <p className="small">{prefs.scale === 1 ? 'Dimensioni e distanze sono nella stessa scala.' : `Ogni corpo, con le orbite delle sue lune, è ${prefs.scale} volte più grande: le proporzioni fra i corpi restano reali, le distanze dal Sole pure.`}</p>
         </section>}
-        {prefs.perseids && !show && <PerseidsPanel space={space} onClose={() => set({ perseids: false })} onSky={openSky} />}
-        {card && (wide || !show) && (wide || !prefs.perseids) && <section className="panel card" aria-label="Scheda del corpo scelto">
+        {shower && !show && <ShowersPanel space={space} shower={shower} place={place} onPick={(s) => { set({ shower: s.id }); showerFromAbove(space, nearestPeak(s, space.jd)); }} onClose={() => set({ shower: null })} onSky={openSky} />}
+        {card && (wide || !show) && (wide || !shower) && <section className="panel card" aria-label="Scheda del corpo scelto">
           <div className="top"><div><p className="kind">{info.type}</p><h2>{info.b.name}</h2></div><button className="x" aria-label="Chiudi scheda" onClick={() => setCard(false)}>×</button></div>
           {data && <dl>{info.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
           {data && info.note && <p className="small">{info.note}</p>}
@@ -106,9 +108,11 @@ function Controls({ space }: { space: Space }) {
             {info.b.id !== 'sun' && <button className="btn" onClick={() => space.go(info.b.id)}>Avvicina</button>}
             {info.b.moon && <button className="btn" onClick={() => space.system(info.b.moon!.planet)}>{info.b.moon.planet === 'earth' ? 'Vai alla Terra' : `Vai a ${space.bodies.get(info.b.moon.planet)!.name}`}</button>}
             {info.b.sat && <button className="btn" onClick={() => space.go(info.b.id, 21000 * prefs.scale)}>Vedi l'orbita</button>}
+            {info.b.probe && <button className="btn" onClick={() => space.route(info.b.id)}>Vedi la rotta</button>}
             {info.b.ast && <button className="btn" onClick={() => space.go(info.b.id, Math.max(5, info.b.ast!.a * 3.2) * 149597870)}>Vedi l'orbita</button>}
             {info.b.comet && <button className="btn" onClick={() => space.go(info.b.id, 9 * 149597870)}>Vedi la traiettoria</button>}
           </div>
+          {!!info.b.probe?.encounters.length && <div className="group meets" role="group" aria-label="Rivivi un incontro"><span>Rivivi l'incontro con</span>{info.b.probe.encounters.map((e, k) => <button key={e.jd} className="btn" onClick={() => space.meet(info.b.id, k)}>{space.bodies.get(e.host)!.name}</button>)}</div>}
         </section>}
       </div>
 

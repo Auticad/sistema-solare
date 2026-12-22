@@ -1,6 +1,6 @@
 # Sistema solare
 
-Il sistema solare in 3D con proporzioni reali: Sole, otto pianeti e Plutone, 461 lune, comete, asteroidi, ISS e altri satelliti artificiali, alla posizione della data scelta. Con eclissi, Perseidi, confronto delle dimensioni e cielo visto dalla propria città.
+Il sistema solare in 3D con proporzioni reali: Sole, otto pianeti e Plutone, 461 lune, comete, asteroidi, ISS e altri satelliti artificiali, sonde spaziali, alla posizione della data scelta. Con eclissi, sciami di meteore, confronto delle dimensioni e cielo visto dalla propria città.
 React + TypeScript + Vite + Three.js, installabile come PWA, utilizzabile con mouse, tastiera e dito.
 
 ![Saturno con gli anelli e le lune interne](docs/img/saturno.jpg)
@@ -14,7 +14,7 @@ npm install
 npm run dev        # sviluppo, http://localhost:5176
 npm run build      # build di produzione in dist/
 npm run preview    # prova della build, http://localhost:4176
-npm test           # 155 test, in gran parte confronti con JPL Horizons
+npm test           # 186 test, in gran parte confronti con JPL Horizons
 npm run dati       # riscarica comete, passaggi di asteroidi e satelliti
 ```
 
@@ -26,15 +26,18 @@ Su Windows basta un doppio clic su `Sistema-Solare.bat`.
 - Orbite, assi di rotazione, nomi, lune irregolari, satelliti e comete, ognuno attivabile da Mostra.
 - Una scheda con i dati del corpo scelto: distanza, velocità, periodo, inclinazione dell'asse, quota e punto sorvolato per i satelliti.
 
-- **Eventi**: eclissi di Sole e di Luna, ombre delle lune su Giove, Perseidi, asteroidi in avvicinamento. Un clic porta nel posto e nel momento giusti.
+- **Eventi**: sciami di meteore, eclissi di Sole e di Luna, ombre delle lune su Giove, incontri storici delle sonde, asteroidi in avvicinamento. Un clic porta nel posto e nel momento giusti.
 - **Confronto**: Sole, pianeti, lune maggiori e pianeti nani affiancati nella stessa scala.
 - **Cielo**: pianeti, costellazioni e passaggi visibili della ISS da 12 città italiane, da coordinate libere o dalla propria posizione, che resta sul dispositivo.
 - **Asteroidi**: 81 con nome, tra cui i pianeti nani, e una nube di 2508 orbite reali fra fascia principale, troiani, vicini alla Terra e oltre Nettuno.
-- **Perseidi**: lo sciame lungo l'orbita della cometa Swift-Tuttle e la Terra che lo attraversa.
+- **Sonde**: Voyager 1 e 2, Pioneer 10 e 11, New Horizons, Parker Solar Probe, Solar Orbiter, James Webb, Juice ed Europa Clipper, con modelli in scala, rotta e 12 incontri con i pianeti da rivivere.
+- **Sciami**: Quadrantidi, Liridi, Eta Aquaridi, Perseidi, Orionidi, Leonidi e Geminidi, con la Terra che li attraversa.
 
 ![L'ombra della Luna sull'Egitto il 2 agosto 2027](docs/img/eclissi.jpg)
 
-![La Terra attraversa lo sciame delle Perseidi](docs/img/perseidi.jpg)
+![Voyager 2 a Nettuno, 25 agosto 1989](docs/img/nettuno.jpg)
+
+![La Terra attraversa lo sciame delle Geminidi](docs/img/geminidi.jpg)
 
 ![La ISS in scala reale](docs/img/iss.jpg)
 
@@ -65,17 +68,19 @@ Dimensioni e distanze sono nella stessa scala. Da lontano i corpi sarebbero invi
 | Comete | due corpi, elementi JPL | sotto lo 0,5% della distanza |
 | Asteroidi, 9 passaggi ravvicinati | traiettorie Horizons | distanza minima entro l'1% |
 | Altri asteroidi | due corpi, elementi JPL | lo scarto cresce con gli anni |
+| Sonde in viaggio | nodi Horizons e moto a due corpi | sotto 60.000 km |
+| Sonde presso i pianeti | come sopra, rispetto al pianeta | circa 150 km dalla rotta Horizons |
 | Satelliti artificiali | SGP4, dati CelesTrak | validi entro 30 giorni |
 
-Il numero di meteore all'ora delle Perseidi è un modello indicativo. Le superfici senza foto ravvicinate (Eris, Haumea, lune minori) sono inventate: la scheda di Eris e Haumea lo segnala.
+Il numero di meteore all'ora degli sciami è un modello indicativo. Le superfici senza foto ravvicinate (Eris, Haumea, lune minori) sono inventate: la scheda di Eris e Haumea lo segnala.
 
 ## Struttura
 
 ```
-src/engine/   calcolo puro: Keplero, pianeti, lune, comete, asteroidi, satelliti, eclissi, Perseidi, cielo, tempo
-src/data/     lune, comete, asteroidi, satelliti, stelle e costellazioni in JSON
+src/engine/   calcolo puro: Keplero, pianeti, lune, comete, asteroidi, satelliti, sonde, eclissi, sciami, cielo, tempo
+src/data/     lune, comete, asteroidi, satelliti, sonde, stelle e costellazioni in JSON
 src/render/   scena Three.js, shader, aspetto delle lune, modelli dei satelliti
-src/ui/       elenco dei corpi, eventi, confronto, cielo, Perseidi e aiuto
+src/ui/       elenco dei corpi, eventi, confronto, cielo, sciami e aiuto
 tests/        test del motore; horizons.json contiene le posizioni di riferimento
 e2e/          prove nel browser (Python + Playwright)
 tools/        icone e aggiornamento dei dati

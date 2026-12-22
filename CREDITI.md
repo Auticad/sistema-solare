@@ -18,7 +18,9 @@ La licenza MIT copre il codice di questo progetto. Il resto ha licenze e fonti p
 | Satelliti artificiali | `src/data/satelliti.json` | [CelesTrak](https://celestrak.org/) | non riscaricare lo stesso gruppo più di una volta ogni due ore |
 | Stelle fino alla magnitudine 6 | `src/data/stelle.json` | [d3-celestial](https://github.com/ofrohn/d3-celestial) | BSD a 3 clausole, testo qui sotto |
 | Costellazioni | `src/data/costellazioni.json` | [d3-celestial](https://github.com/ofrohn/d3-celestial), nomi in italiano | BSD a 3 clausole, testo qui sotto |
-| Perseidi: radiante, velocità, massimo | `src/engine/perseids.ts` | [International Meteor Organization](https://www.imo.net/) | valori pubblicati |
+| Rotte delle sonde | `src/data/sonde.json` | [NASA/JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) | dati pubblici, ridotti ai nodi necessari |
+| Sciami: radiante, velocità, massimo, attività | `src/engine/showers.ts` | [International Meteor Organization, calendario 2027](https://www.imo.net/resources/calendar/) | valori pubblicati |
+| Orbite dei progenitori degli sciami | `src/engine/showers.ts` | [NASA/JPL, Small-Body Database](https://ssd-api.jpl.nasa.gov/doc/sbdb.html) | dati pubblici |
 | Caratteri Barlow | pacchetti `@fontsource` | Barlow | OFL 1.1 |
 
 ## Licenza di d3-celestial

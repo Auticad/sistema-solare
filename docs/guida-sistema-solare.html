@@ -32,10 +32,10 @@
 <body>
 <main>
 <h1>Sistema solare</h1>
-<p class="sub">Guida del progetto: sistema solare in 3D con proporzioni reali, React + TypeScript + Vite + Three.js, PWA. Versione 1.1 del 22 dicembre 2026.</p>
+<p class="sub">Guida del progetto: sistema solare in 3D con proporzioni reali, React + TypeScript + Vite + Three.js, PWA. Versione 1.2 del 22 dicembre 2026.</p>
 
 <h2>1. Sintesi</h2>
-<p>L'app calcola dove si trovano Sole, pianeti, 461 lune, comete, asteroidi e satelliti artificiali alla data scelta e li mostra in 3D nella stessa scala, dai 109 metri della ISS alle decine di miliardi di chilometri dell'orbita di Plutone. La base tecnica è quella di Cube-Rubik. Le posizioni vengono da dati JPL e CelesTrak e sono confrontate con JPL Horizons nei test.</p>
+<p>L'app calcola dove si trovano Sole, pianeti, 461 lune, comete, asteroidi, satelliti artificiali e sonde alla data scelta e li mostra in 3D nella stessa scala, dai 109 metri della ISS alle decine di miliardi di chilometri dell'orbita di Plutone. La base tecnica è quella di Cube-Rubik. Le posizioni vengono da dati JPL e CelesTrak e sono confrontate con JPL Horizons nei test.</p>
 <div class="two">
   <figure class="w"><img src="img/generale.jpg" alt="Vista generale su PC"><figcaption>PC: la vista generale fino a Giove, con le comete.</figcaption></figure>
   <figure class="n"><img src="img/telefono.jpg" alt="Saturno sul telefono"><figcaption>Telefono: Saturno.</figcaption></figure>
@@ -77,12 +77,56 @@
 <h3>Mappe delle lune</h3>
 <p>32 mappe per lune, Plutone e corpi minori, quasi tutte da foto delle sonde. Eris e Haumea non sono mai stati fotografati da vicino: l'aspetto è di fantasia e la scheda lo dice. Su Titano si vede la foschia, come dallo spazio.</p>
 
-<h2>4. Il nodo delle proporzioni</h2>
+<h2>4. Le novità della versione 1.2</h2>
+<h3>Sonde</h3>
+<p>Dieci sonde sono al loro posto alla data scelta: Voyager 1 e 2, Pioneer 10 e 11, New Horizons, Parker Solar Probe, Solar Orbiter, James Webb, Juice ed Europa Clipper. La scheda dice quanto sono lontane e quanto impiega il segnale. I modelli sono semplificati ma in scala. La prua guarda la Terra o il Sole.</p>
+<figure><img src="img/voyager.jpg" alt="Voyager 1"><figcaption>Voyager 1: il segnale impiega più di 24 ore. Ha superato un giorno luce il 18 novembre 2026.</figcaption></figure>
+<p>Dodici incontri si possono rivivere da Eventi o dalla scheda della sonda. Voyager 2 a Nettuno passa sopra il polo nord; Europa Clipper, il 3 dicembre 2026, è scesa a 3228 km dalla Terra.</p>
+<figure><img src="img/nettuno.jpg" alt="Voyager 2 a Nettuno"><figcaption>Voyager 2 a Nettuno, 25 agosto 1989.</figcaption></figure>
+<h3>Come sta tutto in 47 KB</h3>
+<p>Le tabelle Horizons contengono circa 20.000 posizioni. Una sonda senza motore però segue un'orbita: basta conoscere posizione e velocità in pochi nodi e calcolare il resto. Un programma ha tenuto solo i nodi necessari, da 25 a 68 per sonda. Fra due nodi l'app calcola la rotta in avanti dal primo e all'indietro dal secondo, poi le mescola:</p>
+<pre><code><span class="cm">// u va da 0 (primo nodo) a 1 (secondo nodo)</span>
+<span class="kw">const</span> <span class="va">p</span> = <span class="kw">propagate</span>(<span class="va">a</span>, <span class="va">t</span> - <span class="va">a</span>.t), <span class="va">q</span> = <span class="kw">propagate</span>(<span class="va">b</span>, <span class="va">t</span> - <span class="va">b</span>.t);
+<span class="kw">const</span> <span class="va">w</span> = <span class="va">u</span> * <span class="va">u</span> * (<span class="nu">3</span> - <span class="nu">2</span> * <span class="va">u</span>);
+<span class="kw">return</span> <span class="kw">add</span>(<span class="kw">mul</span>(<span class="va">p</span>, <span class="nu">1</span> - <span class="va">w</span>), <span class="kw">mul</span>(<span class="va">q</span>, <span class="va">w</span>));</code></pre>
+<p>Presso un pianeta il calcolo passa al sistema di riferimento del pianeta. James Webb fa eccezione: attorno al punto L2 agiscono insieme Sole e Terra, quindi l'app usa più nodi e un polinomio.</p>
+<div class="warn"><span class="label">Limite</span> Per le cinque sonde in uscita dal sistema solare la rotta dopo il 2030 (2029 per New Horizons) è prolungata con il calcolo. Le altre spariscono quando finiscono i dati: Parker nel 2029, James Webb nel 2030, Europa Clipper e Juice prima dell'arrivo a Giove.</div>
+<h3>Altri sciami</h3>
+<table>
+<thead><tr><th>Sciame</th><th>Massimo 2027, ora italiana</th><th>Origine</th><th>Meteore l'ora</th></tr></thead>
+<tbody>
+<tr><td>Quadrantidi</td><td>4 gennaio, 04:30</td><td>asteroide 2003 EH1</td><td>80</td></tr>
+<tr><td>Liridi</td><td>23 aprile, 03:44</td><td>cometa Thatcher</td><td>18</td></tr>
+<tr><td>Eta Aquaridi</td><td>6 maggio, massimo largo più giorni</td><td>cometa di Halley</td><td>50</td></tr>
+<tr><td>Perseidi</td><td>13 agosto, 11:27</td><td>cometa Swift-Tuttle</td><td>100</td></tr>
+<tr><td>Orionidi</td><td>22 ottobre, massimo largo circa un giorno</td><td>cometa di Halley</td><td>20</td></tr>
+<tr><td>Leonidi</td><td>18 novembre, 07:02</td><td>cometa Tempel-Tuttle</td><td>15</td></tr>
+<tr><td>Geminidi</td><td>14 dicembre, 20:56</td><td>asteroide Fetonte</td><td>150</td></tr>
+</tbody>
+</table>
+<figure><img src="img/geminidi.jpg" alt="Le Geminidi"><figcaption>Le Geminidi: un'orbita corta, che passa vicino al Sole come quella di Fetonte.</figcaption></figure>
+<p>L'orbita di ogni sciame non è copiata da un catalogo. L'app parte da ciò che si osserva: giorno del massimo, direzione da cui arrivano le meteore e dimensione dell'orbita. Da qui ricava tutto il resto. Il controllo è il confronto con il progenitore, che il calcolo non usa:</p>
+<table>
+<thead><tr><th>Sciame</th><th>Inclinazione ricavata</th><th>Inclinazione del progenitore</th><th>Perielio ricavato</th><th>Perielio del progenitore</th></tr></thead>
+<tbody>
+<tr><td>Quadrantidi</td><td>72,5°</td><td>70,9°</td><td>0,978 au</td><td>1,191 au</td></tr>
+<tr><td>Liridi</td><td>78,2°</td><td>79,8°</td><td>0,917 au</td><td>0,921 au</td></tr>
+<tr><td>Eta Aquaridi</td><td>163,8°</td><td>162,2°</td><td>0,579 au</td><td>0,575 au</td></tr>
+<tr><td>Perseidi</td><td>113,3°</td><td>113,5°</td><td>0,951 au</td><td>0,960 au</td></tr>
+<tr><td>Orionidi</td><td>164,6°</td><td>162,2°</td><td>0,585 au</td><td>0,575 au</td></tr>
+<tr><td>Leonidi</td><td>163,0°</td><td>162,5°</td><td>0,988 au</td><td>0,976 au</td></tr>
+<tr><td>Geminidi</td><td>21,2°</td><td>22,3°</td><td>0,172 au</td><td>0,140 au</td></tr>
+</tbody>
+</table>
+<p>Lo scarto maggiore è quello delle Quadrantidi: oggi l'orbita di 2003 EH1 non passa più vicino alla Terra, mentre le particelle che vediamo per forza ci passano.</p>
+<div class="warn"><span class="label">Vero e indicativo</span> Date, direzioni e velocità sono reali. Il numero di meteore all'ora è un modello, e per le Leonidi non prevede le piogge eccezionali legate al ritorno della cometa nel 2031.</div>
+
+<h2>5. Il nodo delle proporzioni</h2>
 <p>In scala vera il sistema solare è quasi vuoto. Se il Sole fosse un pallone di 22 cm, la Terra sarebbe una sferetta di 2 mm a circa 24 metri. Una vista che comprenda entrambi non può mostrare la Terra: sarebbe molto più piccola di un pixel.</p>
 <p>Le app didattiche di solito gonfiano i pianeti e accorciano le distanze, e così perdono le proporzioni. Qui la scala resta vera e a cambiare è il segnale: un puntino di dimensione fissa indica il corpo da lontano e sparisce quando la sfera reale diventa più grande.</p>
 <div class="warn"><span class="label">Ingrandimento</span> Con × 10 e × 50 crescono della stessa misura tutti i corpi e le orbite delle lune attorno al loro pianeta. I rapporti fra i corpi restano reali, le distanze dal Sole pure; non resta reale il rapporto fra dimensioni e distanze dal Sole. Le lune più lontane si nascondono, perché finirebbero fra le orbite di altri pianeti.</div>
 
-<h2>5. Avvio</h2>
+<h2>6. Avvio</h2>
 <h3>Sul PC</h3>
 <p>Doppio clic su <code>Sistema-Solare.bat</code>. La prima volta installa le dipendenze (serve la rete), poi compila e apre <code>http://localhost:4176</code>. Da terminale:</p>
 <pre><code><span class="kw">cd</span> C:\dev\sistema-solare
@@ -90,13 +134,13 @@
 <span class="kw">npm</span> run dev        <span class="cm"># sviluppo, porta 5176</span>
 <span class="kw">npm</span> run build      <span class="cm"># build in dist/</span>
 <span class="kw">npm</span> run preview    <span class="cm"># prova della build, porta 4176</span>
-<span class="kw">npm</span> test           <span class="cm"># 155 test</span>
+<span class="kw">npm</span> test           <span class="cm"># 186 test</span>
 <span class="kw">npm</span> run dati       <span class="cm"># riscarica comete, passaggi di asteroidi e satelliti</span></code></pre>
 <p>Le porte sono diverse da quelle di Cube-Rubik (5175 e 4175): le due app possono restare aperte insieme.</p>
 <h3>Sull'iPhone</h3>
-<p>Serve la pubblicazione su GitHub Pages (sezione 10). Poi: Safari, Condividi, Aggiungi alla schermata Home.</p>
+<p>Serve la pubblicazione su GitHub Pages (sezione 11). Poi: Safari, Condividi, Aggiungi alla schermata Home.</p>
 
-<h2>6. Comandi</h2>
+<h2>7. Comandi</h2>
 <table>
 <thead><tr><th>Azione</th><th>Mouse o dito</th><th>Tastiera</th></tr></thead>
 <tbody>
@@ -111,7 +155,7 @@
 <p>Avvicinandosi a un corpo il tempo rallenta da solo: a un giorno al secondo la Terra farebbe un giro ogni secondo. I corpi che farebbero più di un quinto di giro per fotogramma vengono nascosti, altrimenti sembrerebbero saltare a caso.</p>
 <figure><img src="img/terra.jpg" alt="La Terra con i satelliti artificiali"><figcaption>La Terra il 22 dicembre 2026 alle 17:13: il Sole è sopra il Sud America, in Africa è sera.</figcaption></figure>
 
-<h2>7. Come si calcolano le posizioni</h2>
+<h2>8. Come si calcolano le posizioni</h2>
 <h3>Pianeti</h3>
 <p>Sei numeri descrivono un'orbita: semiasse, eccentricità, inclinazione, nodo, perielio e punto di partenza. JPL li pubblica con la loro variazione per secolo, validi dal 1800 al 2050. Dal tempo si ricava l'anomalia media M, poi l'anomalia eccentrica E risolvendo l'equazione di Keplero con il metodo di Newton:</p>
 <pre><code><span class="cm">// M = E - e · sin E, risolta per E</span>
@@ -139,12 +183,14 @@
 <tr><td>Iperione</td><td>circa 6,5 gradi in media: è in risonanza con Titano e il suo moto non segue bene un'ellisse</td></tr>
 <tr><td>Altre lune</td><td>orbita reale, posizione sull'orbita indicativa; la scheda lo segnala</td></tr>
 <tr><td>Comete C/2025 R3 e C/2026 P3</td><td>sotto lo 0,5% della distanza dal Sole</td></tr>
+<tr><td>Sonde in viaggio</td><td>sotto 60.000 km (30.000 km per quelle interne)</td></tr>
+<tr><td>Sonde presso i pianeti</td><td>circa 150 km dalla rotta Horizons</td></tr>
 <tr><td>9 asteroidi nei passaggi ravvicinati</td><td>distanza minima entro l'1% del valore JPL</td></tr>
 </tbody>
 </table>
 <div class="warn"><span class="label">Limite</span> Fuori dal periodo 2024-2030 cresce lo scarto delle lune, escluse la Luna e le quattro galileiane. Gli altri asteroidi seguono un'orbita ellittica fissa: dopo qualche anno la posizione è indicativa. Per osservare un'eclissi vanno usate le previsioni ufficiali e un filtro solare certificato.</div>
 
-<h2>8. Come si disegna una scala così ampia</h2>
+<h2>9. Come si disegna una scala così ampia</h2>
 <ul>
 <li><b>Camera all'origine.</b> Le posizioni sono in chilometri a doppia precisione; prima di passarle alla scheda grafica si sottrae la posizione della camera. Senza questo passaggio la ISS, a 150 milioni di km dal Sole, tremerebbe di chilometri.</li>
 <li><b>Profondità logaritmica.</b> Permette di avere nella stessa scena un pannello solare a 100 metri e Nettuno a 4,5 miliardi di km.</li>
@@ -154,61 +200,63 @@
 <figure><img src="img/saturno.jpg" alt="Saturno con gli anelli"><figcaption>A dicembre 2026 il Sole illumina la faccia sud degli anelli: la camera si mette da quel lato.</figcaption></figure>
 <figure><img src="img/iss.jpg" alt="La ISS"><figcaption>La ISS in scala reale, orientata secondo il verso del moto.</figcaption></figure>
 
-<h2>9. Aggiornare i dati</h2>
+<h2>10. Aggiornare i dati</h2>
 <table>
 <thead><tr><th>Dati</th><th>Come si aggiornano</th><th>Perché</th></tr></thead>
 <tbody>
 <tr><td>Satelliti</td><td>da soli all'apertura, con la rete, se i dati hanno più di 12 ore</td><td>CelesTrak accetta richieste dal browser</td></tr>
 <tr><td>Comete e passaggi di asteroidi</td><td><code>npm run dati</code>, poi <code>npm run build</code></td><td>JPL blocca le richieste dal browser, quindi serve un comando sul PC</td></tr>
+<tr><td>Rotte Horizons delle sonde</td><td>non incluse nel comando</td><td>valide fino al 2029-2031 secondo la sonda</td></tr>
 <tr><td>Traiettorie Horizons dei 9 asteroidi</td><td>non incluse nel comando</td><td>coprono i passaggi già scelti, fino al 2029</td></tr>
 <tr><td>Pianeti e lune</td><td>non serve</td><td>elementi validi per decenni</td></tr>
 </tbody>
 </table>
 <p>Per le comete basta un aggiornamento ogni qualche mese, o quando se ne scopre una interessante. CelesTrak chiede di non riscaricare lo stesso gruppo più di una volta ogni due ore: l'app rispetta il limite, il comando va usato con lo stesso criterio.</p>
 
-<h2>10. PWA e GitHub Pages</h2>
+<h2>11. PWA e GitHub Pages</h2>
 <p>Dopo la prima apertura l'app funziona senza rete, texture comprese (circa 6 MB in tutto). Per pubblicarla:</p>
 <ol>
 <li>Il repository <code>Auticad/sistema-solare</code> esiste già. Inviare la versione nuova:
 <pre><code><span class="kw">cd</span> C:\dev\sistema-solare
 <span class="kw">npm</span> install
 <span class="kw">git</span> add .
-<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Sistema solare 1.1"</span>
+<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Sistema solare 1.2"</span>
 <span class="kw">git</span> push</code></pre></li>
 <li>In Settings, Pages, la sorgente deve essere GitHub Actions.</li>
 </ol>
 <p>Se il repository ha un altro nome, va cambiata la base in <code>vite.config.ts</code>. A ogni nuova versione si aumenta il numero di <code>CACHE</code> in <code>public/sw.js</code>.</p>
 <div class="warn"><span class="label">Licenze</span> Le mappe dei pianeti sono di Solar System Scope e molte di quelle delle lune degli autori di Stellarium, CC BY 4.0; quella di Callisto è CC BY-SA. La citazione nel README, in CREDITI.md e nell'aiuto dell'app deve restare.</div>
 
-<h2>11. Struttura del codice</h2>
+<h2>12. Struttura del codice</h2>
 <table>
 <thead><tr><th>Cartella</th><th>Contenuto</th></tr></thead>
 <tbody>
-<tr><td><code>src/engine/</code></td><td>calcolo puro, senza grafica: <code>planets.ts</code>, <code>moons.ts</code>, <code>comets.ts</code>, <code>satellites.ts</code>, <code>asteroids.ts</code>, <code>events.ts</code> (eclissi), <code>perseids.ts</code>, <code>sky.ts</code>, <code>precise.ts</code>, <code>time.ts</code>, <code>math.ts</code></td></tr>
-<tr><td><code>src/data/</code></td><td>lune, comete, asteroidi, satelliti, stelle e costellazioni in JSON</td></tr>
+<tr><td><code>src/engine/</code></td><td>calcolo puro, senza grafica: <code>planets.ts</code>, <code>moons.ts</code>, <code>comets.ts</code>, <code>satellites.ts</code>, <code>asteroids.ts</code>, <code>events.ts</code> (eclissi), <code>showers.ts</code> (sciami), <code>probes.ts</code> (sonde), <code>sky.ts</code>, <code>precise.ts</code>, <code>time.ts</code>, <code>math.ts</code></td></tr>
+<tr><td><code>src/data/</code></td><td>lune, comete, asteroidi, satelliti, sonde, stelle e costellazioni in JSON</td></tr>
 <tr><td><code>src/render/</code></td><td><code>space.ts</code> (scena, camera, nomi, scheda), shader, aspetto delle lune, modelli dei satelliti</td></tr>
-<tr><td><code>src/ui/</code></td><td>elenco dei corpi, eventi, confronto, cielo, Perseidi e aiuto</td></tr>
+<tr><td><code>src/ui/</code></td><td>elenco dei corpi, eventi, confronto, cielo, sciami e aiuto</td></tr>
 <tr><td><code>tests/</code>, <code>e2e/</code></td><td>test del motore e prove nel browser</td></tr>
 <tr><td><code>tools/</code></td><td>icone e aggiornamento dei dati</td></tr>
 </tbody>
 </table>
 
-<h2>12. Verifiche eseguite</h2>
+<h2>13. Verifiche eseguite</h2>
 <ul>
-<li>155 test del motore, in gran parte confronti con le posizioni di Horizons salvate in <code>tests/horizons.json</code>.</li>
-<li>40 prove nel browser: eclissi, Apophis, Perseidi, cielo, confronto, tempo, scelta dei corpi, ricerca, trascinamento, zoom, ingrandimento, preferenze, salto di data, uso senza rete, telefono in verticale e in orizzontale.</li>
+<li>186 test del motore, in gran parte confronti con le posizioni di Horizons salvate in <code>tests/horizons.json</code>.</li>
+<li>48 prove nel browser: sonde, sciami, eclissi, Apophis, Perseidi, cielo, confronto, tempo, scelta dei corpi, ricerca, trascinamento, zoom, ingrandimento, preferenze, salto di data, uso senza rete, telefono in verticale e in orizzontale.</li>
 <li>Il punto sorvolato dalla ISS coincide con quello calcolato da <code>satellite.js</code>; a mezzogiorno UTC il Sole è sul meridiano di Greenwich.</li>
 <li>L'eclissi del 2 agosto 2027 ha il massimo alle 10:06 UTC a 25,5 N 33,2 E.</li>
-<li>Calcolo per fotogramma: circa 2 ms anche con asteroidi e Perseidi, esclusa la grafica.</li>
+<li>Voyager 1 a un giorno luce dalla Terra il 18 novembre 2026 alle 10:16:07 UTC, come comunicato da NASA: scarto sotto un secondo luce.</li>
+<li>Europa Clipper il 3 dicembre 2026: quota entro 40 km e orario entro 2 minuti dai valori NASA.</li>
+<li>Calcolo per fotogramma: da 2 a 5 ms secondo la velocità del tempo, esclusa la grafica.</li>
 </ul>
 <div class="warn"><span class="label">Non verificato</span> La fluidità su una scheda grafica reale e su iPhone, e la posizione del dispositivo su un telefono vero. La parte nuova di <code>npm run dati</code>, i passaggi degli asteroidi, è provata solo sulla risposta JPL già scaricata.</div>
 
-<h2>13. Possibili passi successivi</h2>
+<h2>14. Possibili passi successivi</h2>
 <table>
 <thead><tr><th>Miglioramento</th><th>Che cosa aggiunge</th><th>Impegno</th></tr></thead>
 <tbody>
-<tr><td>Sonde</td><td>Voyager 1 e 2, New Horizons, Parker, James Webb, con traiettorie da Horizons.</td><td>medio</td></tr>
-<tr><td>Altri sciami</td><td>Geminidi, Quadrantidi e Leonidi con lo stesso motore delle Perseidi.</td><td>basso</td></tr>
+<tr><td>Quando partire per Marte</td><td>Le finestre di lancio e la rotta di trasferimento fra due pianeti scelti, con lo stesso calcolo usato per le sonde.</td><td>medio</td></tr>
 <tr><td>Percorso delle eclissi</td><td>La fascia di totalità disegnata sulla Terra e gli orari di inizio e fine per la città scelta.</td><td>medio</td></tr>
 <tr><td>Aggiornamento automatico</td><td>Un flusso GitHub Actions settimanale che riscarica le comete e ripubblica il sito.</td><td>basso</td></tr>
 </tbody>

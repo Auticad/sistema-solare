@@ -4,6 +4,7 @@ import { COMETS, COMETS_DATE } from '../engine/comets';
 import { AU, len } from '../engine/math';
 import { moonsOf } from '../engine/moons';
 import { PLANETS } from '../engine/planets';
+import { PROBES } from '../engine/probes';
 import { GROUPS, type Group } from '../engine/satellites';
 import type { Space } from '../render/space';
 
@@ -33,6 +34,8 @@ export function Bodies({ space, onPick, onClose }: { space: Space; onPick: (id: 
           <h3>Satelliti della Terra</h3>
           <ul>{space.sats.list.filter((x) => x.star).map((x) => <Item at={at} key={x.id} id={x.id} name={x.name} />)}</ul>
           {(Object.keys(GROUPS) as Group[]).map((g) => { const l = space.sats.list.filter((x) => x.group === g && !x.star); return l.length ? <details key={g} className="flat"><summary>{GROUPS[g]} ({l.length})</summary><ul>{l.map((x) => <Item at={at} key={x.id} id={x.id} name={x.name} />)}</ul></details> : null; })}
+          <h3>Sonde spaziali</h3>
+          <ul>{PROBES.map((p) => { const v = space.position(p.id); return <Item at={at} key={p.id} id={p.id} name={p.name} extra={v ? au(len(v) / AU) : 'fuori data'} />; })}</ul>
           <h3>Pianeti nani e asteroidi</h3>
           <ul>{ASTEROIDS.filter((a) => DWARFS.has(a.des)).map((a) => <Item at={at} key={a.id} id={a.id} name={a.name} extra={a.diameter ? `${Math.round(a.diameter)} km` : undefined} />)}</ul>
           {([['Fascia principale', ['MBA', 'IMB', 'OMB']], ['Vicini alla Terra', ['APO', 'AMO', 'ATE', 'IEO']], ['Troiani, centauri e oltre Nettuno', ['TJN', 'CEN', 'TNO']]] as [string, string[]][]).map(([n, c]) => { const l = ASTEROIDS.filter((a) => c.includes(a.cls) && !DWARFS.has(a.des)).sort((a, b) => a.H - b.H); return <details key={n} className="flat"><summary>{n} ({l.length})</summary><ul>{l.map((a) => <Item at={at} key={a.id} id={a.id} name={a.name} extra={a.diameter ? (a.diameter < 1 ? `${Math.round(a.diameter * 1000)} m` : `${Math.round(a.diameter)} km`) : undefined} />)}</ul></details>; })}

@@ -66,3 +66,9 @@ export function sunMoon(jd: number, p: Place): { sep: number; rs: number; rm: nu
   if (sep < rs + rm) { if (sep <= Math.abs(rm - rs)) covered = rm >= rs ? 1 : (rm / rs) ** 2; else { const A = Math.acos((sep * sep + rs * rs - rm * rm) / (2 * sep * rs)), B = Math.acos((sep * sep + rm * rm - rs * rs) / (2 * sep * rm)); covered = (rs * rs * (A - Math.sin(2 * A) / 2) + rm * rm * (B - Math.sin(2 * B) / 2)) / (Math.PI * rs * rs); } }
   return { sep, rs, rm, dx, dy, covered, alt: hs.altitude };
 }
+/** Notte migliore per uno sciame: l'istante buio in cui il radiante e' piu' alto, nelle 24 ore attorno al massimo. */
+export function radiantNight(s: { ra: number; dec: number }, peak: number, p: Place): { jd: number; alt: number; dir: string } | null {
+  const o = observer(p); let best: { jd: number; alt: number; dir: string } | null = null;
+  for (let j = peak - 0.5; j <= peak + 0.5; j += 1 / 96) { if (altAz(Body.Sun, j, o).alt > -10) continue; const a = starAltAz(skyRotation(j, o), s.ra, s.dec); if (!best || a.alt > best.alt) best = { jd: j, alt: a.alt, dir: wind(a.az) }; }
+  return best && best.alt > 0 ? best : null;
+}

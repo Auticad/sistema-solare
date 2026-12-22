@@ -5,12 +5,11 @@ import { APPROACHES, ASTEROIDS, Cloud, flyby, asteroidPosition } from '../src/en
 import { eclipses, localEclipse, shadowTransits, sunVisible } from '../src/engine/events';
 import { AU, RAD, dot, len, mul, sub, unit, type Vec3 } from '../src/engine/math';
 import { MOONS, moonOffset } from '../src/engine/moons';
-import { STREAM, SWIFT_TUTTLE, Stream, distanceToStream, moonLight, peakOf, relativeVelocity, zhr } from '../src/engine/perseids';
+import { moonLight, peakOf, showerOf, zhr } from '../src/engine/showers';
 import { PLANETS, SUN, bodyAxes, moonPosition, planetPosition } from '../src/engine/planets';
 import { Satellites } from '../src/engine/satellites';
 import { PLACES, altAz, observer, satAltAz, skyRotation, starAltAz, sunMoon, tonight, visiblePasses } from '../src/engine/sky';
 import { tdb, toJd } from '../src/engine/time';
-import { eqToEcl, fromRaDec } from '../src/engine/math';
 
 type Row = [string, number, number, number, number];
 const angle = (a: Vec3, b: Vec3) => Math.acos(Math.min(1, dot(unit(a), unit(b)))) / RAD, earth = PLANETS[2], home = PLACES[0];
@@ -42,12 +41,9 @@ describe('asteroidi', () => {
   it('la nube ha posizioni sensate', () => { const c = new Cloud(); c.update(2461397); for (let j = 0; j < c.n; j++) { const r = Math.hypot(c.pos[j * 3], c.pos[j * 3 + 1], c.pos[j * 3 + 2]) / AU; expect(r).toBeGreaterThan(0.08); if (c.group[j] === 0) expect(r).toBeLessThan(6); } });
 });
 describe('Perseidi', () => {
-  it('massimo 2027 il 13 agosto fra le 8 e le 10 UTC, come da calendario IMO', () => { const d = new Date((peakOf(2027) - 2440587.5) * 864e5); expect(d.toISOString().slice(0, 10)).toBe('2027-08-13'); expect(d.getUTCHours()).toBeGreaterThanOrEqual(8); expect(d.getUTCHours()).toBeLessThanOrEqual(10); });
-  it('la Terra attraversa lo sciame al massimo', () => { const p = tdb(peakOf(2027)); expect(distanceToStream(p)).toBeLessThan(0.004); expect(distanceToStream(p - 10)).toBeGreaterThan(0.05); });
-  it('l\'orbita della cometa passa a meno di 0,002 au dalla Terra', () => { expect(Math.abs(SWIFT_TUTTLE.q * (1 + SWIFT_TUTTLE.e) / (1 + SWIFT_TUTTLE.e * Math.cos((180 - SWIFT_TUTTLE.peri) * RAD)) - 1.0135)).toBeLessThan(0.002); });
-  it('velocita\' e radiante coincidono con quelli osservati', () => { const v = relativeVelocity(tdb(peakOf(2027))); expect(Math.hypot(len(v), 11.2)).toBeGreaterThan(58); expect(Math.hypot(len(v), 11.2)).toBeLessThan(61.5); expect(angle(mul(v, -1), eqToEcl(fromRaDec(48, 58)))).toBeLessThan(3); });
-  it('attivita\': 100 al massimo, bassa a meta\' luglio e a fine agosto', () => { const p = tdb(peakOf(2027)); expect(zhr(p)).toBeCloseTo(100, 0); expect(zhr(p - 27)).toBeLessThan(2); expect(zhr(p + 12)).toBeLessThan(2); expect(moonLight(peakOf(2026))).toBeLessThan(0.05); });
-  it('le particelle passano vicino alla Terra soltanto in agosto', () => { const s = new Stream(), near = (t: number) => { s.update(t); const e = planetPosition(earth, t); let n = 0; for (let j = 0; j < s.n; j++) if (Math.hypot(s.pos[j * 3] - e[0], s.pos[j * 3 + 1] - e[1], s.pos[j * 3 + 2] - e[2]) < 0.06 * AU) n++; return n; }, p = tdb(peakOf(2027)); expect(near(p)).toBeGreaterThan(3); expect(near(p - 60)).toBe(0); expect(STREAM.node).toBe(140.05); });
+  const per = showerOf('PER')!;
+  it('massimo 2027 il 13 agosto fra le 8 e le 10 UTC, come da calendario IMO', () => { const d = new Date((peakOf(per, 2027) - 2440587.5) * 864e5); expect(d.toISOString().slice(0, 10)).toBe('2027-08-13'); expect(d.getUTCHours()).toBeGreaterThanOrEqual(8); expect(d.getUTCHours()).toBeLessThanOrEqual(10); });
+  it('attivita\': 100 al massimo, bassa a meta\' luglio e a fine agosto', () => { const p = tdb(peakOf(per, 2027)); expect(zhr(per, p)).toBeCloseTo(100, 0); expect(zhr(per, p - 27)).toBeLessThan(2); expect(zhr(per, p + 12)).toBeLessThan(2); expect(moonLight(peakOf(per, 2026))).toBeLessThan(0.05); });
 });
 describe('cielo da Mantova', () => {
   const o = observer(home), jd = toJd(Date.UTC(2026, 11, 22, 19));

@@ -14,7 +14,7 @@ export function Help({ onClose }: { onClose: () => void }) {
         </ul>
         <h3>Le viste</h3>
         <ul>
-          <li><b>Eventi</b>: eclissi, ombre delle lune su Giove, Perseidi e asteroidi in avvicinamento. Tocca una riga per andare nel posto e nel momento giusti.</li>
+          <li><b>Eventi</b>: sciami di meteore, eclissi, ombre delle lune su Giove, incontri storici delle sonde e asteroidi in avvicinamento. Tocca una riga per andare nel posto e nel momento giusti.</li>
           <li><b>Confronto</b>: i corpi affiancati nella stessa scala.</li>
           <li><b>Cielo</b>: che cosa si vede dalla tua città, con pianeti, costellazioni e passaggi della ISS. La posizione resta sul dispositivo.</li>
         </ul>
@@ -36,11 +36,12 @@ export function Help({ onClose }: { onClose: () => void }) {
           <li>Satelliti artificiali: modello SGP4 con dati CelesTrak, validi entro 30 giorni.</li>
           <li>Comete: orbite JPL con perielio tra il 2019 e il 2035.</li>
           <li>Asteroidi: orbite JPL. I nove passaggi più interessanti seguono la traiettoria calcolata da Horizons; gli altri sono solo in elenco.</li>
-          <li>Perseidi: orbita e direzione delle meteore sono vere, il numero all'ora è un modello indicativo.</li>
+          <li>Sonde: rotte JPL Horizons, con errori sotto 60.000 km in viaggio e circa 150 km presso i pianeti. Per quelle in uscita dal sistema solare, dopo il 2030 la rotta è prolungata con il calcolo.</li>
+          <li>Sciami di meteore: data, direzione e velocità sono quelle osservate (IMO), il numero all'ora è un modello indicativo.</li>
         </ul>
         <p>Quando il tempo corre troppo, i corpi più rapidi spariscono: farebbero più di un quinto di giro a ogni fotogramma.</p>
         <h3>Superfici</h3>
-        <p>Sole, pianeti e Luna usano le mappe di Solar System Scope (CC BY 4.0), basate su immagini NASA. Le lune maggiori, Plutone, Cerere, Vesta e Bennu usano mappe ricavate dalle foto delle sonde (NASA/JPL e autori di Stellarium, CC BY 4.0). Dove nessuna sonda ha fotografato, per esempio Eris e Haumea, la superficie è inventata: la scheda lo segnala. I satelliti artificiali sono modelli semplificati in scala.</p>
+        <p>Sole, pianeti e Luna usano le mappe di Solar System Scope (CC BY 4.0), basate su immagini NASA. Le lune maggiori, Plutone, Cerere, Vesta e Bennu usano mappe ricavate dalle foto delle sonde (NASA/JPL e autori di Stellarium, CC BY 4.0). Dove nessuna sonda ha fotografato, per esempio Eris e Haumea, la superficie è inventata: la scheda lo segnala. Satelliti artificiali e sonde sono modelli semplificati in scala.</p>
         <button className="btn main" onClick={onClose}>Ho capito</button>
       </div>
     </dialog>
