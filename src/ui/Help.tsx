@@ -11,6 +11,7 @@ export function Help({ onClose }: { onClose: () => void }) {
         <ul>
           <li>Trascina per girare la vista, usa la rotella o due dita per avvicinarti.</li>
           <li>Tocca un corpo o il suo nome per raggiungerlo. «Con le lune» inquadra il pianeta con le lune principali.</li>
+          <li>Passa il mouse su una traiettoria per leggere chi ci passa, quando, a che distanza e a che velocità. Un clic, o un tocco, fissa il riquadro: da lì puoi raggiungere il corpo o portare il tempo a quella data.</li>
         </ul>
         <h3>Trovare qualcosa</h3>
         <ul>
@@ -36,6 +37,7 @@ export function Help({ onClose }: { onClose: () => void }) {
         <h3>Quanto sono precise le posizioni</h3>
         <ul>
           <li>Terra, Luna e lune galileiane di Giove: teorie precise, con errori sotto 0,05 gradi. Da qui vengono le eclissi.</li>
+          <li>Date sulle traiettorie: ricavate dalla stessa orbita disegnata. Per le lune indicano il prossimo passaggio; per date lontane dalla tua sono indicative.</li>
           <li>Altri pianeti: elementi JPL validi dal 1800 al 2050, con errori sotto 0,2 gradi.</li>
           <li>Altre lune principali: agganciate alle effemeridi JPL Horizons. Per le lune minori l'orbita è quella vera, il punto in cui si trovano oggi è indicativo.</li>
           <li>Satelliti artificiali: modello SGP4 con dati CelesTrak, validi entro 30 giorni.</li>

@@ -7,6 +7,9 @@ URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:4176/'
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 S = 'window.spazio'
 fails = 0
+# punto dello schermo su una traiettoria, lontano da corpi, nomi e pannelli
+ON_LINE = """([id,fs])=>{const s=window.spazio,L=[s.focusLine,s.planetLines,s.lunaLine,s.satLines,s.nearLines,s.probeLines,s.cometLines,...[...s.moonLines.values()].map(m=>m.regular)];for(const l of L){if(!l||!l.visible)continue;const q=(l.userData.spans||[]).find(q=>q.b.id===id);if(!q)continue;for(const f of fs){const i=q.from+2*Math.floor((q.to-q.from)/2*f),p=l.geometry.attributes.position.array,K=l.scale.x,o=l.position,r=[p[i*3]*K+o.x,-(p[i*3+2]*K+o.z),p[i*3+1]*K+o.y],v=s.project(r);if(v.z<=0||v.x<s.left+20||v.x>s.left+s.free.w-20||v.y<120||v.y>s.free.y*s.h+s.free.h/2-20)continue;if(s.pick(v.x,v.y,14)||s.nameBoxes.some(b=>v.x>b[0]-6&&v.x<b[0]+b[2]+4&&v.y>b[1]-9&&v.y<b[1]+27)||document.elementFromPoint(v.x,v.y)?.tagName!=='CANVAS')continue;const h=s.pickLine(v.x,v.y,6);if(!h||h.b.id!==id)continue;return [v.x,v.y]}}return null}"""
+WHERE = [.3, .35, .25, .62, .66, .7, .2, .75, .15, .8, .4, .58]
 
 def check(name, ok, extra=''):
     global fails
@@ -88,6 +91,16 @@ async def main():
         await p.get_by_role('button', name='Adesso').click(); await p.get_by_role('button', name='Corpi').click(); await p.get_by_label('Cerca corpi ed eventi').fill('voyager 1'); await p.locator('.scroll button', has_text='Voyager 1').first.click(); await land(p)
         text = await p.locator('.card').inner_text(); check('scheda di Voyager 1: oltre un giorno luce', '24,1 ore' in text or '24,0 ore' in text or '23,9 ore' in text, text.split('impiega')[1][:10].strip()); await p.get_by_role('button', name='Vedi la rotta').click(); await land(p); check('rotta di Voyager 1', await p.evaluate(f'{S}.probeLines.visible'))
         await p.get_by_label('Cerca corpi ed eventi').fill(''); await p.evaluate(f"{S}.setJd(2440000)"); await p.evaluate(f"{S}.go('v:-31')"); await p.wait_for_timeout(300); check('Voyager 1 prima del lancio non esiste', 'è partita il' in await p.locator('.toast').inner_text()); await p.get_by_role('button', name='Adesso').click(); await p.get_by_role('button', name='Vista generale').click(); await land(p)
+        # dati sulle traiettorie
+        gap = f"(() => {{ const s = {S}, h = s.hit, k = s.stateAt(h.b, h.host, h.t); return Math.hypot(...k.map((v, i) => v - h.rel[i])) / Math.hypot(...k); }})()"
+        await p.evaluate(f"(() => {{ const s = {S}; s.now(); s.playing = false; s.overview(); }})()"); await land(p)
+        for who, go in (('mars', 's.overview()'), ('c:2P/Encke', "s.go('c:2P/Encke', 9 * 149597870)"), ('m:502', "s.system('jupiter')"), ('v:-32', "s.route('v:-32')"), ('s:25544', "s.go('s:25544', 21000)")):
+            await p.evaluate(f"(() => {{ const s = {S}; {go}; }})()"); await land(p); await p.mouse.move(720, 90); await p.wait_for_timeout(900); q = await p.evaluate(ON_LINE, [who, WHERE]); await p.mouse.move(*q); await p.wait_for_timeout(450)
+            tip = (await p.locator('.tip').inner_text()).split('\n'); d = await p.evaluate(gap); check(f'traiettoria: dati di {tip[0]}', 'Velocità' in tip and ('Era qui' in tip or 'Sarà qui' in tip) and d < 0.003, f'scarto {d * 100:.2f}%')
+        await p.evaluate(f"{S}.overview()"); await land(p); q = await p.evaluate(ON_LINE, ['mars', WHERE]); await p.mouse.click(*q); tip = p.locator('.tip.pinned'); await tip.wait_for(); await p.mouse.move(q[0] - 60, q[1] + 90); await p.wait_for_timeout(400); check('clic: il riquadro resta fermo', 'Marte' in await tip.inner_text())
+        await tip.get_by_role('button', name='Vai a questa data').click(); await p.wait_for_timeout(400); away = await p.evaluate(f"(() => {{ const s = {S}, h = s.hit, m = s.position('mars'); return Math.hypot(...m.map((v, i) => v - h.rel[i])) / Math.hypot(...m); }})()"); check('Vai a questa data: Marte e\' in quel punto', away < 0.003 and 'È qui' in await tip.inner_text(), f'scarto {away * 100:.2f}%')
+        await p.keyboard.press('Escape'); check('Esc chiude il riquadro', await p.locator('.tip.pinned').count() == 0)
+        await p.evaluate(f"{S}.now()"); await p.wait_for_timeout(200); q = await p.evaluate(ON_LINE, ['mars', WHERE]); await p.mouse.click(*q); await p.get_by_role('button', name='Raggiungi', exact=True).click(); await land(p); check('Raggiungi porta al corpo', await p.evaluate(f'{S}.focus') == 'mars' and await p.locator('.tip.pinned').count() == 0)
         # menu a voci e ricerca unica
         await sec('Sonde spaziali'); await sec('Comete in viaggio'); check('menu: una sola voce aperta', await p.locator('.fold.on').count() == 1 and await p.locator('.fold.on h3', has_text='Comete').count() == 1)
         check('menu: i titoli restano visibili', await p.evaluate("(() => { const n = document.querySelector('.bodies').getBoundingClientRect(); return [...document.querySelectorAll('.fold h3')].every(h => { const r = h.getBoundingClientRect(); return r.top >= n.top && r.bottom <= n.bottom + 1; }); })()"))
@@ -104,6 +117,11 @@ async def main():
         for name, vw, vh in (('telefono', 390, 844), ('telefono in orizzontale', 844, 390)):
             c, p = await open_page(b, errors, viewport={'width': vw, 'height': vh}, has_touch=True, is_mobile=True, device_scale_factor=2)
             over = await p.evaluate('document.documentElement.scrollWidth - innerWidth'); check(f'{name}: nessuno scorrimento laterale', over <= 0)
+            await p.evaluate(f'{S}.playing = false'); await p.wait_for_timeout(600)
+            for who in ('mars', 'jupiter', 'venus', 'earth', 'mercury'):
+                q = await p.evaluate(ON_LINE, [who, WHERE + [.05, .1, .45, .5, .55, .85, .9, .95]])
+                if q: break
+            await p.touchscreen.tap(*q); await p.wait_for_timeout(400); r = await p.evaluate("(() => { const r = document.querySelector('.tip')?.getBoundingClientRect(); return r ? [r.left, r.right, r.top, r.bottom, innerWidth, innerHeight] : null; })()"); check(f'{name}: un tocco apre i dati della traiettoria', bool(r) and r[0] >= 0 and r[1] <= r[4] and r[2] >= 0 and r[3] <= r[5], str(r and [round(v) for v in r])); await p.evaluate(f'{S}.unpin()'); q = await p.evaluate(f"(() => {{ const b = {S}.nameBoxes.find(b => !/^sun/.test(b[4]) && document.elementFromPoint(b[0] + b[2] / 2, b[1] + 9)?.tagName === 'CANVAS'); return [b[0] + b[2] / 2, b[1] + 9, b[4]]; }})()"); await p.touchscreen.tap(*q[:2]); await land(p); check(f'{name}: un tocco sul nome raggiunge il corpo', await p.evaluate(f'{S}.focus') == q[2]); await p.evaluate(f'{S}.overview()'); await land(p)
             await p.get_by_role('button', name='Corpi').tap(); await p.locator('.fold h3 button', has_text='Sole e pianeti').tap(); await p.locator('.planet > button', has_text='Marte').tap(); await land(p); await p.wait_for_timeout(1200)
             m = await p.evaluate(f"(() => {{ const m = {S}.marks.find(m => m.b.id === 'mars'), c = document.querySelector('.side > *').getBoundingClientRect(); return [m.x, m.y, m.px, c.left, c.top]; }})()")
             check(f'{name}: il pianeta non e\' coperto dalla scheda', m[1] + m[2] < m[4] + 8 or m[0] + m[2] < m[3] + 8, str([round(v) for v in m]))

@@ -1,6 +1,6 @@
 # Sistema solare
 
-Il sistema solare in 3D con proporzioni reali: Sole, otto pianeti e Plutone, 461 lune, comete, asteroidi, ISS e altri satelliti artificiali, sonde spaziali, alla posizione della data scelta. Con eclissi, sciami di meteore, confronto delle dimensioni e cielo visto dalla propria città.
+Il sistema solare in 3D con proporzioni reali: Sole, otto pianeti e Plutone, 460 lune, comete, asteroidi, ISS e altri satelliti artificiali, sonde spaziali, alla posizione della data scelta. Con eclissi, sciami di meteore, confronto delle dimensioni e cielo visto dalla propria città.
 React + TypeScript + Vite + Three.js, installabile come PWA, utilizzabile con mouse, tastiera e dito.
 
 ![Saturno con gli anelli e le lune interne](docs/img/saturno.jpg)
@@ -14,7 +14,7 @@ npm install
 npm run dev        # sviluppo, http://localhost:5176
 npm run build      # build di produzione in dist/
 npm run preview    # prova della build, http://localhost:4176
-npm test           # 187 test, in gran parte confronti con JPL Horizons
+npm test           # 191 test, in gran parte confronti con JPL Horizons
 npm run dati       # riscarica comete, passaggi di asteroidi e satelliti
 ```
 
@@ -26,6 +26,7 @@ Su Windows basta un doppio clic su `Sistema-Solare.bat`.
 - Orbite, assi di rotazione, nomi, lune irregolari, satelliti e comete, ognuno attivabile da Mostra.
 - Una scheda con i dati del corpo scelto: distanza, velocità, periodo, inclinazione dell'asse, quota e punto sorvolato per i satelliti.
 
+- **Traiettorie interattive**: passando il mouse su un'orbita compaiono corpo, data del passaggio, distanza e velocità in quel punto; con un clic il riquadro resta fermo e permette di raggiungere il corpo o di andare a quella data.
 - **Cerca** (tasto `/`): trova insieme corpi ed eventi, anche con più parole, per esempio «voyager nettuno» o «eclissi 2027».
 - **Menu a voci**: Corpi ed Eventi mostrano solo le voci principali; se ne apre una alla volta e i titoli restano visibili.
 - **Eventi**: sciami di meteore, eclissi di Sole e di Luna, ombre delle lune su Giove, incontri storici delle sonde, asteroidi in avvicinamento. Un clic porta nel posto e nel momento giusti.

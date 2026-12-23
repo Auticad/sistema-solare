@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { ASTEROIDS, DWARFS } from '../engine/asteroids';
 import { COMETS, COMETS_DATE } from '../engine/comets';
 import { AU, len } from '../engine/math';
-import { moonsOf } from '../engine/moons';
+import { MOONS, moonsOf } from '../engine/moons';
 import { PLANETS } from '../engine/planets';
 import { PROBES } from '../engine/probes';
 import { GROUPS, type Group } from '../engine/satellites';
@@ -20,7 +20,7 @@ export function Bodies({ space, onPick, open, onOpen }: { space: Space; onPick: 
   const au = (r: number) => `${r.toLocaleString('it-IT', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} au`;
   const fold = { open, onOpen };
   return <>
-    <Fold id="pianeti" title="Sole e pianeti" hint="con 461 lune" {...fold}>
+    <Fold id="pianeti" title="Sole e pianeti" hint={`con ${MOONS.length} lune`} {...fold}>
           <ul><Item at={at} id="sun" name="Sole" />{PLANETS.map((p) => {
             const l = [...moonsOf(p.id)].sort((a, b) => (b.radius ?? 0) - (a.radius ?? 0) || a.a - b.a);
             return <li key={p.id} className="planet"><button aria-current={focus === p.id} onClick={() => onPick(p.id)}><i style={{ background: p.color }} /><span>{p.name}</span></button>

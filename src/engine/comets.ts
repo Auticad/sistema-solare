@@ -26,6 +26,8 @@ export function universal(c: Comet, dt: number): number {
   }
   return dt < 0 ? -s : s;
 }
+/** Giorni dal perielio per il valore s: l'inverso di universal, valido anche oltre un giro. */
+export const cometDays = (c: Comet, s: number): number => (c.q * s + c.e * s * s * s * stumpff(c.alpha * s * s)[1]) / GAUSS;
 /** Posizione eliocentrica in km per il valore s. */
 export function cometPoint(c: Comet, s: number): Vec3 {
   const z = c.alpha * s * s, [c2, c3] = stumpff(z), x = (c.q - s * s * c2) * AU, y = Math.sqrt(c.q * (1 + c.e)) * s * (1 - z * c3) * AU;

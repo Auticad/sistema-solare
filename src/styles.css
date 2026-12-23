@@ -90,3 +90,9 @@ dialog { border: 1px solid var(--line); border-radius: 14px; background: #12141b
 /* finestra bassa: la voce aperta prende tutto il pannello, toccando il titolo si torna alle altre */
 @media (max-height: 660px), (max-height: 800px) and (max-width: 999px) { .opened .fold:not(.on), .opened .from { display: none; } .bodies:not(.opened) { overflow-y: auto; } .bodies:not(.opened) .find { position: sticky; top: 0; background: #12141b; z-index: 1; border-radius: 12px 12px 0 0; } }
 @media (max-width: 999px) and (min-width: 600px) { .bodies { top: calc(var(--t) + 50px); right: auto; width: 340px; max-height: calc(100% - var(--t) - var(--b) - 58px); } }
+
+/* dati della traiettoria sotto il puntatore */
+.tips { position: absolute; inset: 0; pointer-events: none; overflow: hidden; } .tips .spot { position: absolute; left: 0; top: 0; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--sun); background: var(--space); visibility: hidden; } .tips .spot:only-child { display: none; }
+.tip { position: absolute; left: 0; top: 0; width: 288px; padding: 9px 12px 10px; visibility: hidden; background: rgb(17 19 26 / .95); display: flex; flex-direction: column; gap: 6px; } .tip.pinned { pointer-events: auto; border-color: var(--sun); }
+.tip .top { display: flex; align-items: flex-start; } .tip .top > div { flex: 1; min-width: 0; display: block; } .tip b { display: block; font-size: 17px; line-height: 1.25; } .tip small { display: block; font-size: 13.5px; color: var(--soft); } .tip .x { margin: -4px -8px 0 0; } .tip dl { display: block; } .tip dl > div { display: flex; flex-direction: row; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 14.5px; } .tip dt { font-size: 14px; } .tip dd { text-align: right; } .tip .btn { min-height: 38px; padding: 0 12px; }
+@media (pointer: coarse) { .tag { pointer-events: none; } }

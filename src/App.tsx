@@ -11,6 +11,7 @@ import { Panel, matches, plain, type Row } from './ui/Menu';
 import { eventSections } from './ui/eventList';
 import { Help } from './ui/Help';
 import { ShowersPanel, showerFromAbove } from './ui/Showers';
+import { Tip } from './ui/Tip';
 import { Sky } from './ui/Sky';
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -73,7 +74,7 @@ function Controls({ space }: { space: Space }) {
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement; if (el.closest('input, select, dialog, .full') || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key; if (k === ' ' && el.closest('button, summary')) return;
-      const act: Record<string, () => void> = { ' ': () => space.toggle(), ArrowLeft: () => space.nudge(0.09, 0), ArrowRight: () => space.nudge(-0.09, 0), ArrowUp: () => space.nudge(0, 0.07), ArrowDown: () => space.nudge(0, -0.07), '+': () => space.zoom(0.8), '-': () => space.zoom(1.25), '.': () => space.setSpeed(space.speed + 1), ',': () => space.setSpeed(space.speed - 1), Home: () => space.overview(), r: () => space.flip(), n: () => space.now(), '/': () => finder.current() };
+      const act: Record<string, () => void> = { ' ': () => space.toggle(), ArrowLeft: () => space.nudge(0.09, 0), ArrowRight: () => space.nudge(-0.09, 0), ArrowUp: () => space.nudge(0, 0.07), ArrowDown: () => space.nudge(0, -0.07), '+': () => space.zoom(0.8), '-': () => space.zoom(1.25), '.': () => space.setSpeed(space.speed + 1), ',': () => space.setSpeed(space.speed - 1), Home: () => space.overview(), r: () => space.flip(), n: () => space.now(), Escape: () => space.unpin(), '/': () => finder.current() };
       const f = act[k] ?? act[k.toLowerCase()]; if (f) { e.preventDefault(); f(); }
       else if (/^[0-9]$/.test(k)) { e.preventDefault(); space.go(['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'][+k]); }
     };
@@ -102,6 +103,7 @@ function Controls({ space }: { space: Space }) {
         {left === 'corpi' ? <Bodies space={space} onPick={pick} open={openBodies} onOpen={setOpenBodies} /> : <Events space={space} sections={wide ? sections : sections.map((x) => ({ ...x, rows: x.rows.map((r) => ({ ...r, go: r.go && (() => { r.go!(); setLeft(null); }) })) }))} base={base} setBase={setBase} open={openEvents} onOpen={setOpenEvents} />}
       </Panel>}
 
+      <div className="tips"><i className="spot" /><Tip space={space} /></div>
       <div className="side">
         {show && <section className="panel show" aria-label="Che cosa mostrare">
           {([['orbits', 'Orbite e traiettorie'], ['axes', 'Assi di rotazione'], ['names', 'Nomi'], ['minor', 'Lune irregolari'], ['sats', 'Satelliti artificiali'], ['probes', 'Sonde spaziali'], ['asteroids', 'Asteroidi']] as const).map(([k, l]) =>

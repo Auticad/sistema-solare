@@ -26,7 +26,7 @@ describe('lune e Horizons', () => {
     const p = moonOffset(MOONS.find((m) => m.id === Number(id))!, t);
     expect(angle(p, v)).toBeLessThan(TOL[id] ?? 0.8);
   });
-  it('il catalogo ha 461 lune', () => { expect(MOONS).toHaveLength(461); expect(moonsOf('saturn')).toHaveLength(292); expect(moonsOf('earth')[0].name).toBe('Luna'); });
+  it('il catalogo ha 460 lune, senza doppioni', () => { expect(MOONS).toHaveLength(460); expect(new Set(MOONS.map((m) => m.id)).size).toBe(460); expect(moonsOf('saturn')).toHaveLength(292); expect(moonsOf('earth')[0].name).toBe('Luna'); });
   it('la posizione sta sempre sull\'orbita disegnata', () => {
     for (const m of MOONS.filter((x) => x.id !== 301)) {
       const t = 2461400, { P, Q } = moonAxes(m, t), v = meanOffset(m, t), x = dot(v, P) / m.a + m.e, y = dot(v, Q) / (m.a * Math.sqrt(1 - m.e ** 2));
