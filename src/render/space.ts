@@ -747,7 +747,15 @@ export class Space {
   flip() { this.reverse = !this.reverse; this.emit(); }
   setJd(jd: number) { if (Number.isFinite(jd)) { this.jd = clampJd(jd); this.emit(); } }
   now() { this.jd = toJd(Date.now()); this.emit(); }
-  zoom(f: number) { const [a, b] = this.limits(); this.fly = null; const o = this.bodies.get(this.focus)!, r = SOURCES[o.id] ? o.radius * this.prefs.scale : 0; this.dist = Math.min(b, Math.max(a, r + (this.dist - r) * f)); if (r && !this.ground) this.anchor(); }
+  /** Chiamata quando si continua ad allontanarsi oltre il limite del sistema solare. */ onFar: (() => void) | null = null; private push = 0; private edgeAt = 0; private edgeLast = 0;
+  /** Direzione dal corpo scelto alla camera, eclittica. */
+  outward(): Vec3 { return this.camDir; }
+  zoom(f: number) { const [a, b] = this.limits();
+    if (f > 1 && this.dist >= b * 0.999 && this.onFar) { // al limite serve un secondo gesto deciso: un pizzico troppo ampio non deve far uscire per sbaglio
+      const now = performance.now(); if (!this.edgeAt || now - this.edgeLast > 4000) { this.edgeAt = now; this.push = 0; this.say('Continua ad allontanarti per uscire verso la Via Lattea'); } this.edgeLast = now;
+      if (now - this.edgeAt > 600) { this.push += Math.log(f); if (this.push > 0.55) { this.push = 0; this.edgeAt = 0; this.onFar(); } } return;
+    }
+    this.push = 0; this.edgeAt = 0; this.fly = null; const o = this.bodies.get(this.focus)!, r = SOURCES[o.id] ? o.radius * this.prefs.scale : 0; this.dist = Math.min(b, Math.max(a, r + (this.dist - r) * f)); if (r && !this.ground) this.anchor(); }
   private rotate(dx: number, dy: number) {
     const o = this.bodies.get(this.focus)!;
     if (SOURCES[o.id]) { // vicino al suolo il trascinamento segue il terreno

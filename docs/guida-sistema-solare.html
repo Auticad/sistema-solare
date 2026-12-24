@@ -32,7 +32,7 @@
 <body>
 <main>
 <h1>Sistema solare</h1>
-<p class="sub">Guida del progetto: sistema solare in 3D con proporzioni reali, React + TypeScript + Vite + Three.js, PWA. Versione 1.6 del 24 dicembre 2026.</p>
+<p class="sub">Guida del progetto: sistema solare in 3D con proporzioni reali, React + TypeScript + Vite + Three.js, PWA. Versione 1.7 del 25 dicembre 2026.</p>
 
 <h2>1. Sintesi</h2>
 <p>L'app calcola dove si trovano Sole, pianeti, 460 lune, comete, asteroidi, satelliti artificiali e sonde alla data scelta e li mostra in 3D nella stessa scala, dai 109 metri della ISS alle decine di miliardi di chilometri dell'orbita di Plutone. La base tecnica è quella di Cube-Rubik. Le posizioni vengono da dati JPL e CelesTrak e sono confrontate con JPL Horizons nei test.</p>
@@ -210,12 +210,41 @@
 <p>I test controllano quote note: il punto più alto della Luna oltre i 10,3 km, la profondità di Tycho, la piana dell'Apollo 11. Su Marte ho letto dai dati veri 21,2 km per Olympus Mons e quote negative nel bacino Hellas. La camera non scende mai sotto il terreno.</p>
 <div class="warn"><span class="label">Limiti</span> I crateri lunari più piccoli di 3 o 4 km si vedono nella foto ma non sporgono. Le fotografie contengono già le ombre dello scatto, che si sommano a quelle calcolate. Con il Sole basso l'esposizione aumenta: la luminosità non è quella fisica.</div>
 
-<h2>9. Il nodo delle proporzioni</h2>
+<h2>9. Le novità della versione 1.7</h2>
+<h3>Galassie: la Via Lattea in 3D</h3>
+<p>La nuova voce «Galassie» apre la Via Lattea. Ci si arriva anche dal sistema solare: continuando ad allontanarsi oltre il limite, la vista esce e mostra dove si trova il Sole.</p>
+<figure><img src="img/galassia.jpg" alt="La Via Lattea ricostruita, con il Sole e il centro"><figcaption>La Via Lattea ricostruita dalle misure. Il cerchio giallo è l'orbita del Sole attorno al centro.</figcaption></figure>
+<div class="warn"><span class="label">Ricostruzione</span> Nessuno ha mai fotografato la Via Lattea da fuori. Il modello è costruito dalle misure, e i singoli punti luminosi sono indicativi: non sono stelle vere.</div>
+<table><thead><tr><th>Elemento</th><th>Valore usato</th><th>Fonte</th></tr></thead><tbody>
+<tr><td>Distanza Sole-centro</td><td>8,15 kpc, circa 26.600 anni luce</td><td>Reid e altri 2019</td></tr>
+<tr><td>Velocità del Sole</td><td>236 km/s, un giro in circa 210 milioni di anni</td><td>Reid e altri 2019</td></tr>
+<tr><td>Bracci</td><td>Norma-Esterno, Scudo-Centauro, Sagittario-Carena, Perseo, più il braccio Locale</td><td>Reid e altri 2019, tabella 2</td></tr>
+<tr><td>Barra centrale</td><td>semilunghezza 4,6 kpc, 28° rispetto alla linea Sole-centro</td><td>valori tipici della letteratura, da ricontrollare</td></tr>
+<tr><td>Incurvatura del disco</td><td>circa 1 kpc a 16 kpc dal centro</td><td>legge da Chen e altri 2019, ripresa a memoria: da ricontrollare</td></tr>
+<tr><td>Nubi di Magellano</td><td>a 49,6 e 62,4 kpc dal Sole</td><td>valori di catalogo, da ricontrollare</td></tr>
+</tbody></table>
+<p>Ogni braccio è una spirale logaritmica a tratti, come nello studio:</p>
+<pre><code><span class="cm">// beta: angolo visto dal centro, zero verso il Sole; psi: inclinazione del braccio</span>
+<span class="va">R</span> = <span class="va">Rk</span> * <span class="fn">exp</span>(-(<span class="va">beta</span> - <span class="va">betaK</span>) * <span class="fn">tan</span>(<span class="va">psi</span>));</code></pre>
+<p>Le distanze misurate coprono solo il lato della galassia verso di noi. Oltre il centro e ai bordi le spirali sono prolungate con la stessa inclinazione. Un controllo: prolungando il braccio Esterno per un giro intero si arriva alla Norma con un'inclinazione media di 9,5°, contro i 9,4° misurati.</p>
+<h3>Buchi neri</h3>
+<ul>
+<li><strong>Foto vere</strong>: Sagittarius A* (2022) e M87* (2019), dell'Event Horizon Telescope. Si caricano dal sito dell'ESO, licenza CC BY 4.0, con i crediti sotto l'immagine.</li>
+<li><strong>Simulazione</strong>: un buco nero che non ruota, con un disco sottile di gas. Si può girargli attorno. È indicata sullo schermo come simulazione.</li>
+<li><strong>Confronto</strong>: orizzonte e ombra disegnati in scala con le orbite del sistema solare.</li>
+</ul>
+<figure><img src="img/buconero.jpg" alt="Simulazione di un buco nero con disco di gas"><figcaption>Simulazione. La gravità piega la luce: il retro del disco appare sopra e sotto l'ombra.</figcaption></figure>
+<p>Per ogni punto dello schermo l'app segue a ritroso il raggio di luce. Il percorso esatto attorno a un buco nero non rotante si ottiene con questa accelerazione, dove <code>h</code> è il momento angolare del raggio e le lunghezze sono in raggi dell'orizzonte:</p>
+<pre><code><span class="va">a</span> = <span class="nu">-1.5</span> * <span class="va">h</span> * <span class="va">h</span> * <span class="va">x</span> / <span class="fn">pow</span>(<span class="va">r</span>, <span class="nu">5.</span>);</code></pre>
+<p>I test verificano due risultati noti: la luce che passa entro 2,598 raggi viene catturata, e lontano dal buco nero la deviazione è quella prevista da Einstein, entro il 3%. Le dimensioni apparenti calcolate, 54 e 40 milionesimi di secondo d'arco, sono vicine agli anelli misurati (circa 52 e 42).</p>
+<div class="warn"><span class="label">Limiti</span> La simulazione non riproduce M87* o Sgr A* in particolare: i buchi neri veri ruotano e il loro gas è caldo e spesso, non un disco sottile. La qualità si adatta da sola alla scheda grafica. Le foto richiedono internet.</div>
+
+<h2>10. Il nodo delle proporzioni</h2>
 <p>In scala vera il sistema solare è quasi vuoto. Se il Sole fosse un pallone di 22 cm, la Terra sarebbe una sferetta di 2 mm a circa 24 metri. Una vista che comprenda entrambi non può mostrare la Terra: sarebbe molto più piccola di un pixel.</p>
 <p>Le app didattiche di solito gonfiano i pianeti e accorciano le distanze, e così perdono le proporzioni. Qui la scala resta vera e a cambiare è il segnale: un puntino di dimensione fissa indica il corpo da lontano e sparisce quando la sfera reale diventa più grande.</p>
 <div class="warn"><span class="label">Ingrandimento</span> Con × 10 e × 50 crescono della stessa misura tutti i corpi e le orbite delle lune attorno al loro pianeta. I rapporti fra i corpi restano reali, le distanze dal Sole pure; non resta reale il rapporto fra dimensioni e distanze dal Sole. Le lune più lontane si nascondono, perché finirebbero fra le orbite di altri pianeti.</div>
 
-<h2>10. Avvio</h2>
+<h2>11. Avvio</h2>
 <h3>Sul PC</h3>
 <p>Doppio clic su <code>Sistema-Solare.bat</code>. La prima volta installa le dipendenze (serve la rete), poi compila e apre <code>http://localhost:4176</code>. Da terminale:</p>
 <pre><code><span class="kw">cd</span> C:\dev\sistema-solare
@@ -223,13 +252,13 @@
 <span class="kw">npm</span> run dev        <span class="cm"># sviluppo, porta 5176</span>
 <span class="kw">npm</span> run build      <span class="cm"># build in dist/</span>
 <span class="kw">npm</span> run preview    <span class="cm"># prova della build, porta 4176</span>
-<span class="kw">npm</span> test           <span class="cm"># 201 test</span>
+<span class="kw">npm</span> test           <span class="cm"># 208 test</span>
 <span class="kw">npm</span> run dati       <span class="cm"># riscarica comete, passaggi di asteroidi e satelliti</span></code></pre>
 <p>Le porte sono diverse da quelle di Cube-Rubik (5175 e 4175): le due app possono restare aperte insieme.</p>
 <h3>Sull'iPhone</h3>
-<p>Serve la pubblicazione su GitHub Pages (sezione 15). Poi: Safari, Condividi, Aggiungi alla schermata Home.</p>
+<p>Serve la pubblicazione su GitHub Pages (sezione 16). Poi: Safari, Condividi, Aggiungi alla schermata Home.</p>
 
-<h2>11. Comandi</h2>
+<h2>12. Comandi</h2>
 <table>
 <thead><tr><th>Azione</th><th>Mouse o dito</th><th>Tastiera</th></tr></thead>
 <tbody>
@@ -244,7 +273,7 @@
 <p>Avvicinandosi a un corpo il tempo rallenta da solo: a un giorno al secondo la Terra farebbe un giro ogni secondo. I corpi che farebbero più di un quinto di giro per fotogramma vengono nascosti, altrimenti sembrerebbero saltare a caso.</p>
 <figure><img src="img/terra.jpg" alt="La Terra con i satelliti artificiali"><figcaption>La Terra il 22 dicembre 2026 alle 17:13: il Sole è sopra il Sud America, in Africa è sera.</figcaption></figure>
 
-<h2>12. Come si calcolano le posizioni</h2>
+<h2>13. Come si calcolano le posizioni</h2>
 <h3>Pianeti</h3>
 <p>Sei numeri descrivono un'orbita: semiasse, eccentricità, inclinazione, nodo, perielio e punto di partenza. JPL li pubblica con la loro variazione per secolo, validi dal 1800 al 2050. Dal tempo si ricava l'anomalia media M, poi l'anomalia eccentrica E risolvendo l'equazione di Keplero con il metodo di Newton:</p>
 <pre><code><span class="cm">// M = E - e · sin E, risolta per E</span>
@@ -279,7 +308,7 @@
 </table>
 <div class="warn"><span class="label">Limite</span> Fuori dal periodo 2024-2030 cresce lo scarto delle lune, escluse la Luna e le quattro galileiane. Gli altri asteroidi seguono un'orbita ellittica fissa: dopo qualche anno la posizione è indicativa. Per osservare un'eclissi vanno usate le previsioni ufficiali e un filtro solare certificato.</div>
 
-<h2>13. Come si disegna una scala così ampia</h2>
+<h2>14. Come si disegna una scala così ampia</h2>
 <ul>
 <li><b>Camera all'origine.</b> Le posizioni sono in chilometri a doppia precisione; prima di passarle alla scheda grafica si sottrae la posizione della camera. Senza questo passaggio la ISS, a 150 milioni di km dal Sole, tremerebbe di chilometri.</li>
 <li><b>Profondità logaritmica.</b> Permette di avere nella stessa scena un pannello solare a 100 metri e Nettuno a 4,5 miliardi di km.</li>
@@ -289,7 +318,7 @@
 <figure><img src="img/saturno.jpg" alt="Saturno con gli anelli"><figcaption>A dicembre 2026 il Sole illumina la faccia sud degli anelli: la camera si mette da quel lato.</figcaption></figure>
 <figure><img src="img/iss.jpg" alt="La ISS"><figcaption>La ISS in scala reale, orientata secondo il verso del moto.</figcaption></figure>
 
-<h2>14. Aggiornare i dati</h2>
+<h2>15. Aggiornare i dati</h2>
 <table>
 <thead><tr><th>Dati</th><th>Come si aggiornano</th><th>Perché</th></tr></thead>
 <tbody>
@@ -302,21 +331,21 @@
 </table>
 <p>Per le comete basta un aggiornamento ogni qualche mese, o quando se ne scopre una interessante. CelesTrak chiede di non riscaricare lo stesso gruppo più di una volta ogni due ore: l'app rispetta il limite, il comando va usato con lo stesso criterio.</p>
 
-<h2>15. PWA e GitHub Pages</h2>
+<h2>16. PWA e GitHub Pages</h2>
 <p>Dopo la prima apertura l'app funziona senza rete, texture comprese (circa 6 MB in tutto). Per pubblicarla:</p>
 <ol>
 <li>Il repository <code>Auticad/sistema-solare</code> esiste già. Inviare la versione nuova:
 <pre><code><span class="kw">cd</span> C:\dev\sistema-solare
 <span class="kw">npm</span> install
 <span class="kw">git</span> add .
-<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Sistema solare 1.6"</span>
+<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Sistema solare 1.7"</span>
 <span class="kw">git</span> push</code></pre></li>
 <li>In Settings, Pages, la sorgente deve essere GitHub Actions.</li>
 </ol>
 <p>Se il repository ha un altro nome, va cambiata la base in <code>vite.config.ts</code>. A ogni nuova versione si aumenta il numero di <code>CACHE</code> in <code>public/sw.js</code>.</p>
 <div class="warn"><span class="label">Licenze</span> Le mappe dei pianeti sono di Solar System Scope e molte di quelle delle lune degli autori di Stellarium, CC BY 4.0; quella di Callisto è CC BY-SA. La citazione nel README, in CREDITI.md e nell'aiuto dell'app deve restare.</div>
 
-<h2>16. Struttura del codice</h2>
+<h2>17. Struttura del codice</h2>
 <table>
 <thead><tr><th>Cartella</th><th>Contenuto</th></tr></thead>
 <tbody>
@@ -329,10 +358,10 @@
 </tbody>
 </table>
 
-<h2>17. Verifiche eseguite</h2>
+<h2>18. Verifiche eseguite</h2>
 <ul>
-<li>201 test, in gran parte confronti con le posizioni di Horizons salvate in <code>tests/horizons.json</code>.</li>
-<li>102 prove nel browser: rilievo, superfici, traiettorie, menu, ricerca, sonde, sciami, eclissi, Apophis, Perseidi, cielo, confronto, tempo, scelta dei corpi, ricerca, trascinamento, zoom, ingrandimento, preferenze, salto di data, uso senza rete, telefono in verticale e in orizzontale.</li>
+<li>208 test, in gran parte confronti con le posizioni di Horizons salvate in <code>tests/horizons.json</code>.</li>
+<li>112 prove nel browser: galassie, buchi neri, rilievo, superfici, traiettorie, menu, ricerca, sonde, sciami, eclissi, Apophis, Perseidi, cielo, confronto, tempo, scelta dei corpi, ricerca, trascinamento, zoom, ingrandimento, preferenze, salto di data, uso senza rete, telefono in verticale e in orizzontale.</li>
 <li>Il punto sorvolato dalla ISS coincide con quello calcolato da <code>satellite.js</code>; a mezzogiorno UTC il Sole è sul meridiano di Greenwich.</li>
 <li>L'eclissi del 2 agosto 2027 ha il massimo alle 10:06 UTC a 25,5 N 33,2 E.</li>
 <li>Voyager 1 a un giorno luce dalla Terra il 18 novembre 2026 alle 10:16:07 UTC, come comunicato da NASA: scarto sotto un secondo luce.</li>
@@ -341,7 +370,7 @@
 </ul>
 <div class="warn"><span class="label">Non verificato</span> La fluidità su una scheda grafica reale e su iPhone, e la posizione del dispositivo su un telefono vero. La parte nuova di <code>npm run dati</code>, i passaggi degli asteroidi, è provata solo sulla risposta JPL già scaricata.</div>
 
-<h2>18. Possibili passi successivi</h2>
+<h2>19. Possibili passi successivi</h2>
 <table>
 <thead><tr><th>Miglioramento</th><th>Che cosa aggiunge</th><th>Impegno</th></tr></thead>
 <tbody>

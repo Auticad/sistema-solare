@@ -27,6 +27,13 @@ export function Help({ onClose }: { onClose: () => void }) {
           <li>«Reale» rispetta le proporzioni. × 2 e × 4 ingrandiscono solo le altezze, per leggere meglio le pendenze.</li>
           <li>Tastiera: <kbd>Pag su</kbd> e <kbd>Pag giù</kbd> per inclinare, <kbd>Q</kbd> ed <kbd>E</kbd> per girare.</li>
         </ul>
+        <h3>Galassie e buchi neri</h3>
+        <ul>
+          <li>«Galassie» apre la Via Lattea in 3D. Ci arrivi anche dal sistema solare: continua ad allontanarti con la rotella oltre il limite.</li>
+          <li>La Via Lattea è ricostruita dalle misure: nessuno l'ha mai fotografata da fuori. I bracci vicini seguono distanze misurate, il lato oltre il centro è prolungato.</li>
+          <li>«Buchi neri» mostra le due fotografie vere, di Sagittarius A* e M87*, e una simulazione in cui girare attorno a un buco nero con il suo disco di gas.</li>
+          <li>Per tornare: «Sistema solare» in alto, oppure avvicinati al Sole fino in fondo.</li>
+        </ul>
         <h3>Trovare qualcosa</h3>
         <ul>
           <li>«Cerca», o il tasto <kbd>/</kbd>, trova insieme corpi, luoghi ed eventi. Puoi scrivere più parole: «voyager nettuno», «eclissi 2027», «geminidi». <kbd>Invio</kbd> apre il primo risultato.</li>

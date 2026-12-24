@@ -53,3 +53,10 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - Luna: Lunar Orbiter Laser Altimeter (LOLA), NASA/GSFC, modello a 64 punti per grado, dati pubblici. I riquadri in `public/rilievo/luna` sono ricavati da quelli preparati da jaspertrp per il progetto mars-truesize (https://github.com/jaspertrp/mars-truesize), ricodificati a passi di 6 metri. Quel progetto non indica una licenza: i dati di partenza sono della NASA.
 - Marte: Mars HRSC and MOLA Blended DEM Global Mosaic v2, 200 m, NASA, ESA, DLR, FU Berlin, USGS, dal servizio pubblico di Esri. Non incluso nel progetto.
 - Lettore LERC 2.0.0 di Esri in `src/vendor/lerc.js`, licenza Apache 2.0.
+
+## Galassie e buchi neri
+
+- Bracci della Via Lattea, distanza e velocità del Sole: M. J. Reid e altri, "Trigonometric Parallaxes of High-mass Star-forming Regions: Our View of the Milky Way", The Astrophysical Journal 885, 131 (2019), tabella 2.
+- Incurvatura del disco: legge di potenza da X. Chen e altri, Nature Astronomy 3, 320 (2019). Valori ripresi a memoria, da ricontrollare. Lo stesso vale per barra centrale e Nubi di Magellano.
+- Fotografie di Sagittarius A* e M87*: EHT Collaboration, dal sito dell'ESO (eso2208-eht-mwa, eso1907a), licenza CC BY 4.0. Caricate durante l'uso, non incluse nel progetto e non modificate.
+- La simulazione del buco nero è calcolata dall'app. Non è una fotografia.

@@ -14,7 +14,7 @@ npm install
 npm run dev        # sviluppo, http://localhost:5176
 npm run build      # build di produzione in dist/
 npm run preview    # prova della build, http://localhost:4176
-npm test           # 201 test, in gran parte confronti con JPL Horizons
+npm test           # 208 test, in gran parte confronti con JPL Horizons
 npm run dati       # riscarica comete, passaggi di asteroidi e satelliti
 ```
 
@@ -53,6 +53,12 @@ Luna, Marte, Terra, Mercurio, Cerere, Vesta, Europa, Encelado e Plutone hanno ma
 Le altezze sono quelle misurate dalle sonde (LOLA per la Luna, MOLA e HRSC per Marte), con ombre portate dai monti. Tasto destro, o due dita, per inclinare e girare la vista; «Luce radente» porta il tempo all'alba o al tramonto di quel punto.
 
 ![Il cratere Tycho con luce radente](docs/img/tycho.jpg)
+
+## Galassie e buchi neri
+
+La voce «Galassie» mostra la Via Lattea in 3D, ricostruita dalle misure: bracci dalle distanze di Reid e altri (2019), Sole a 26.600 anni luce dal centro. Ci si arriva anche allontanandosi dal sistema solare oltre il limite. «Buchi neri» affianca le fotografie vere di Sagittarius A* e M87* (EHT Collaboration, CC BY 4.0) a una simulazione della luce piegata dalla gravità.
+
+![La Via Lattea ricostruita](docs/img/galassia.jpg)
 
 ## Proporzioni
 

@@ -16,6 +16,8 @@ import { HEIGHTS } from './engine/heights';
 import { SOURCES } from './engine/tiles';
 import { Tip } from './ui/Tip';
 import { Sky } from './ui/Sky';
+import { Galaxies } from './ui/Galaxies';
+import type { Vec3 } from './engine/math';
 
 const two = (n: number) => String(n).padStart(2, '0');
 const localInput = (jd: number) => { const d = new Date(toMs(jd)); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`; };
@@ -43,10 +45,11 @@ export function App() {
 function Controls({ space }: { space: Space }) {
   useSyncExternalStore(space.subscribe, space.getVersion);
   const wide = matchMedia('(min-width: 1000px)').matches;
-  const [left, setLeft] = useState<'corpi' | 'eventi' | null>(wide ? 'corpi' : null), setList = (v: boolean) => setLeft(v ? 'corpi' : null), [over, setOver] = useState<'confronto' | 'cielo' | null>(null), [place, setPlaceState] = useState<Place>(() => loadPlace(PLACES[0])), [show, setShow] = useState(false), [help, setHelp] = useState(false), [card, setCard] = useState(true), [data, setData] = useState(wide), [editing, setEditing] = useState<string | null>(null);
+  const [left, setLeft] = useState<'corpi' | 'eventi' | null>(wide ? 'corpi' : null), setList = (v: boolean) => setLeft(v ? 'corpi' : null), [over, setOver] = useState<'confronto' | 'cielo' | 'galassie' | null>(null), [entry, setEntry] = useState<Vec3 | null>(null), [place, setPlaceState] = useState<Place>(() => loadPlace(PLACES[0])), [show, setShow] = useState(false), [help, setHelp] = useState(false), [card, setCard] = useState(true), [data, setData] = useState(wide), [editing, setEditing] = useState<string | null>(null);
   const prefs = space.prefs, set = (p: Partial<Prefs>) => { const v = { ...prefs, ...p }; save(v); space.setPrefs(v); };
   const setPlace = (p: Place) => { savePlace(p); setPlaceState(p); };
   useEffect(() => { space.hold = over !== null; return () => { space.hold = false; }; }, [over, space]);
+  useEffect(() => { space.onFar = () => { setEntry(space.outward()); setOver('galassie'); }; return () => { space.onFar = null; }; }, [space]);
   const openSky = (jd?: number) => { if (jd !== undefined) { space.setJd(jd); space.setSpeed(2); } else if (space.speed > 2) space.setSpeed(2); if (!space.playing) space.toggle(); setOver('cielo'); };
   const [q, setQ] = useState(''), [seek, setSeek] = useState(0), [openBodies, setOpenBodies] = useState<string | null>(null), [openEvents, setOpenEvents] = useState<string | null>(null), [base, setBase] = useState(() => toJd(Date.now()));
   const words = useMemo(() => plain(q).split(/\s+/).filter(Boolean), [q]), need = left === 'eventi' || words.length > 0;
@@ -67,7 +70,8 @@ function Controls({ space }: { space: Space }) {
   // il corpo scelto resta al centro della zona lasciata libera dai pannelli
   useEffect(() => {
     const fit = () => {
-      const q = (s: string) => document.querySelector(s)?.getBoundingClientRect(), W = innerWidth, H = innerHeight, top = q('header')?.bottom ?? 0, foot = q('footer')?.top ?? H, l = q('.bodies'), c = q('.side > *');
+      const q = (s: string) => document.querySelector(s)?.getBoundingClientRect(), W = innerWidth, H = innerHeight, head = q('header'), top = head?.bottom ?? 0, foot = q('footer')?.top ?? H, l = q('.bodies'), c = q('.side > *');
+      if (head) document.documentElement.style.setProperty('--head', `${Math.round(head.height)}px`);
       if (wide) { const a = l?.right ?? 0, b = c?.left ?? W; space.setFree(a, top, b - a, foot - top); } else space.setFree(0, top, W, Math.min(foot, c?.top ?? foot) - top);
     };
     fit(); window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit);
@@ -96,6 +100,7 @@ function Controls({ space }: { space: Space }) {
           <button className="btn" aria-expanded={left === 'eventi'} onClick={() => { setQ(''); setLeft(left === 'eventi' ? null : 'eventi'); if (!wide) setShow(false); }}>Eventi</button>
           <button className="btn" onClick={() => setOver('confronto')}>Confronto</button>
           <button className="btn" onClick={() => openSky()}>Cielo</button>
+          <button className="btn" onClick={() => { setEntry(null); setOver('galassie'); }}>Galassie</button>
           <button className="btn" aria-expanded={show} onClick={() => { setShow(!show); if (!wide) setList(false); }}>Mostra</button>
           <button className="btn minor" onClick={search}>Cerca</button>
           <button className="btn minor" aria-label="Vista generale" onClick={() => space.overview()}>Vista<span className="long"> generale</span></button>
@@ -168,6 +173,7 @@ function Controls({ space }: { space: Space }) {
       </footer>
       {over === 'confronto' && <Compare onClose={() => setOver(null)} onGo={(id) => { setOver(null); space.go(id); }} />}
       {over === 'cielo' && <Sky space={space} place={place} onPlace={setPlace} onClose={() => setOver(null)} />}
+      {over === 'galassie' && <Galaxies entry={entry} onClose={() => setOver(null)} onSolar={() => { setOver(null); space.overview(); }} />}
       {toast && <p className="toast" role="status">{toast}</p>}
       {help && <Help onClose={() => setHelp(false)} />}
     </>
