@@ -47,3 +47,9 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - Mercurio (MESSENGER), Cerere e Vesta (Dawn), Europa (Voyager e Galileo), Encelado (Cassini), Plutone (New Horizons): mosaici NASA/USGS Astrogeology Science Center, dal servizio WMS di USGS.
 - Nomi e posizioni dei luoghi: Gazetteer of Planetary Nomenclature, IAU e USGS Astrogeology Science Center, letto il 24 dicembre 2026.
 - La mappa di base di Plutone (Stellarium, CC BY 4.0) è stata spostata di 2,8 gradi in longitudine per farla coincidere con il mosaico di New Horizons.
+
+## Altezze del suolo
+
+- Luna: Lunar Orbiter Laser Altimeter (LOLA), NASA/GSFC, modello a 64 punti per grado, dati pubblici. I riquadri in `public/rilievo/luna` sono ricavati da quelli preparati da jaspertrp per il progetto mars-truesize (https://github.com/jaspertrp/mars-truesize), ricodificati a passi di 6 metri. Quel progetto non indica una licenza: i dati di partenza sono della NASA.
+- Marte: Mars HRSC and MOLA Blended DEM Global Mosaic v2, 200 m, NASA, ESA, DLR, FU Berlin, USGS, dal servizio pubblico di Esri. Non incluso nel progetto.
+- Lettore LERC 2.0.0 di Esri in `src/vendor/lerc.js`, licenza Apache 2.0.

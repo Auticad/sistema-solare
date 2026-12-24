@@ -11,14 +11,21 @@ export function Help({ onClose }: { onClose: () => void }) {
         <ul>
           <li>Trascina per girare la vista, usa la rotella o due dita per avvicinarti.</li>
           <li>Tocca un corpo o il suo nome per raggiungerlo. «Con le lune» inquadra il pianeta con le lune principali.</li>
-          <li>Passa il mouse su una traiettoria per leggere chi ci passa, quando, a che distanza e a che velocità. Un clic, o un tocco, fissa il riquadro: da lì puoi raggiungere il corpo o portare il tempo a quella data.</li>
+          <li>Passa il mouse su una traiettoria per leggere chi ci passa, quando, a che distanza e a che velocità. Un clic, o un tocco, fissa il riquadro: da lì puoi raggiungere il corpo o portare il tempo a quella data. Se il riquadro al passaggio ti disturba, spegnilo in Mostra: il clic continua a funzionare.</li>
         </ul>
         <h3>Vedere le superfici da vicino</h3>
         <ul>
           <li>Nove corpi hanno mappe ad alta risoluzione: Luna, Marte, Terra, Mercurio, Cerere, Vesta, Europa, Encelado e Plutone. Avvicinati con la rotella, premi «Superficie» nella scheda oppure scegli un luogo dall'elenco.</li>
           <li>Il dettaglio si scarica dai server NASA e USGS mentre guardi, quindi serve internet. Senza rete resta la mappa di base.</li>
           <li>Da vicino la vista segue il suolo e mette il nord in alto. Se la zona è al buio, «Luce uniforme» la rischiara.</li>
-          <li>Sono fotografie stese su una sfera: i rilievi non sporgono e le loro ombre sono quelle del momento dello scatto.</li>
+          <li>Negli altri sette corpi le fotografie sono stese su una sfera: i rilievi non sporgono e le ombre sono quelle del momento dello scatto.</li>
+        </ul>
+        <h3>Il rilievo di Luna e Marte</h3>
+        <ul>
+          <li>Montagne, crateri e canyon hanno le altezze misurate dalle sonde. «Inclinazione» abbassa lo sguardo verso l'orizzonte; con il mouse trascina tenendo premuto il tasto destro, sul telefono sposta due dita in su o in giù, o ruotale per girare.</li>
+          <li>«Luce radente» porta il tempo a quando il Sole è basso su quel punto e le ombre si allungano. L'immagine si schiarisce un po', come fa l'occhio.</li>
+          <li>«Reale» rispetta le proporzioni. × 2 e × 4 ingrandiscono solo le altezze, per leggere meglio le pendenze.</li>
+          <li>Tastiera: <kbd>Pag su</kbd> e <kbd>Pag giù</kbd> per inclinare, <kbd>Q</kbd> ed <kbd>E</kbd> per girare.</li>
         </ul>
         <h3>Trovare qualcosa</h3>
         <ul>

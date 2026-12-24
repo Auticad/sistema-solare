@@ -9,7 +9,7 @@ const LANES = 6;
 export class Surface {
   private store = new Map<string, Loaded>(); private busy = new Set<string>(); private patches = new Map<string, Patch>(); private wish: { key: string; z: number; x: number; y: number }[] = []; private fails = 0; private frame = 0;
   private loader = new THREE.ImageLoader().setCrossOrigin('anonymous');
-  constructor(readonly id: string, readonly source: Source, private scene: THREE.Scene, private base: THREE.ShaderMaterial, private lost: () => void) {}
+  constructor(readonly id: string, readonly source: Source, private scene: THREE.Scene, private base: THREE.ShaderMaterial, private lost: () => void, private relief: Record<string, THREE.IUniform> | null = null) {}
   get loading() { return this.busy.size + this.wish.length; }
   /** Livello piu' fine visibile in questo momento, in metri per punto (raggio in km). */
   finest = 0;
@@ -40,7 +40,7 @@ export class Surface {
       const w = this.wish.shift()!; this.busy.add(w.key);
       this.loader.loadAsync(this.source.url(w.z, w.x, w.y)).then((im) => {
         const t = new THREE.Texture(im); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; t.needsUpdate = true; this.store.set(w.key, { tex: t, used: this.frame, failedAt: 0 }); this.fails = 0;
-      }, () => { this.store.set(w.key, { tex: null, used: this.frame, failedAt: now }); if (++this.fails === 3) this.lost(); }).finally(() => this.busy.delete(w.key));
+      }, () => { this.store.set(w.key, { tex: null, used: this.frame, failedAt: now }); if (++this.fails === 3) this.lost(); }).finally(() => { this.busy.delete(w.key); if (this.wish.length) this.pump(performance.now()); });
     }
   }
   private trim() {
@@ -48,13 +48,19 @@ export class Surface {
     for (const [k, l] of [...this.store].sort((a, b) => a[1].used - b[1].used)) { if (this.store.size <= cap * 0.85 || this.frame - l.used < 3) break; l.tex?.dispose(); this.store.delete(k); }
   }
   private make(t: Tile, now: number): Patch {
-    const s = this.source, w = t.w * RAD, e = Math.min(t.w + t.d, 180 - s.shift) * RAD, n = t.n * RAD, b = Math.max(-90, t.n - t.d) * RAD, C = Math.max(6, Math.ceil((e - w) / RAD / 1.5)), R = Math.max(6, Math.ceil((n - b) / RAD / 1.5)), pos: number[] = [], uv: number[] = [], idx: number[] = [], lift = 1.0006;
+    const s = this.source, w = t.w * RAD, e = Math.min(t.w + t.d, 180 - s.shift) * RAD, n = t.n * RAD, b = Math.max(-90, t.n - t.d) * RAD, least = this.relief ? 44 : 6, C = Math.max(least, Math.ceil((e - w) / RAD / 1.5)), R = Math.max(least, Math.ceil((n - b) / RAD / 1.5)), pos: number[] = [], uv: number[] = [], idx: number[] = [], lift = 1.0006;
     for (let j = 0; j <= R; j++) for (let i = 0; i <= C; i++) { const la = n + ((b - n) * j) / R, lo = w + ((e - w) * i) / C, c = Math.cos(la); pos.push(c * Math.cos(lo) * lift, Math.sin(la) * lift, -c * Math.sin(lo) * lift); uv.push(lo / (2 * Math.PI) + 0.5, la / Math.PI + 0.5); }
     for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) { const a = j * (C + 1) + i, d = a + C + 1; idx.push(a, d, a + 1, a + 1, d, d + 1); }
-    const g = new THREE.BufferGeometry(), p = new THREE.Float32BufferAttribute(pos, 3); g.setAttribute('position', p); g.setAttribute('normal', p.clone()); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const skirt = new Array(pos.length / 3).fill(0) as number[];
+    if (this.relief) { // giro del bordo, ripetuto piu' in basso
+      const rim: number[] = []; for (let i = 0; i <= C; i++) rim.push(i); for (let j = 1; j <= R; j++) rim.push(j * (C + 1) + C); for (let i = C - 1; i >= 0; i--) rim.push(R * (C + 1) + i); for (let j = R - 1; j >= 0; j--) rim.push(j * (C + 1));
+      const first = pos.length / 3; for (const k of rim) { pos.push(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]); uv.push(uv[k * 2], uv[k * 2 + 1]); skirt.push(Math.min(6, t.d * 0.6)); }
+      for (let k = 0; k + 1 < rim.length; k++) idx.push(rim[k], rim[k + 1], first + k, first + k, rim[k + 1], first + k + 1);
+    }
+    const g = new THREE.BufferGeometry(), p = new THREE.Float32BufferAttribute(pos, 3); g.setAttribute('position', p); g.setAttribute('normal', p.clone()); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); if (this.relief) g.setAttribute('skirt', new THREE.Float32BufferAttribute(skirt, 1));
     // luce, ombre e colore di base sono gli stessi oggetti del corpo: si aggiornano insieme
-    const u = { fine: { value: null }, box: { value: new THREE.Vector4() }, fade: { value: 0 } }, m = new THREE.ShaderMaterial({ vertexShader: this.base.vertexShader, fragmentShader: this.base.fragmentShader, defines: { ...this.base.defines, TILED: '', ...(s.mono ? { MONO: '' } : {}) } });
-    m.uniforms = { ...this.base.uniforms, ...u, gain: { value: new THREE.Vector3(...s.gain) }, contrast: { value: s.contrast ?? 1 } };
+    const u = { fine: { value: null }, box: { value: new THREE.Vector4() }, fade: { value: 0 } }, m = new THREE.ShaderMaterial({ vertexShader: this.base.vertexShader, fragmentShader: this.base.fragmentShader, defines: { ...this.base.defines, TILED: '', ...(s.mono ? { MONO: '' } : {}), ...(this.relief ? { RELIEF: '' } : {}) }, side: this.relief ? THREE.DoubleSide : THREE.FrontSide });
+    m.uniforms = { ...this.base.uniforms, ...u, gain: { value: new THREE.Vector3(...s.gain) }, contrast: { value: s.contrast ?? 1 }, ...(this.relief ?? {}) };
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; this.scene.add(mesh); return { mesh, u, used: this.frame, born: now, from: '' };
   }
 }

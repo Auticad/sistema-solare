@@ -12,6 +12,7 @@ import { eventSections } from './ui/eventList';
 import { Help } from './ui/Help';
 import { ShowersPanel, showerFromAbove } from './ui/Showers';
 import { PLACED, places } from './data/luoghi';
+import { HEIGHTS } from './engine/heights';
 import { SOURCES } from './engine/tiles';
 import { Tip } from './ui/Tip';
 import { Sky } from './ui/Sky';
@@ -77,7 +78,7 @@ function Controls({ space }: { space: Space }) {
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement; if (el.closest('input, select, dialog, .full') || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key; if (k === ' ' && el.closest('button, summary')) return;
-      const act: Record<string, () => void> = { ' ': () => space.toggle(), ArrowLeft: () => space.nudge(0.09, 0), ArrowRight: () => space.nudge(-0.09, 0), ArrowUp: () => space.nudge(0, 0.07), ArrowDown: () => space.nudge(0, -0.07), '+': () => space.zoom(0.8), '-': () => space.zoom(1.25), '.': () => space.setSpeed(space.speed + 1), ',': () => space.setSpeed(space.speed - 1), Home: () => space.overview(), r: () => space.flip(), n: () => space.now(), Escape: () => space.unpin(), '/': () => finder.current() };
+      const act: Record<string, () => void> = { ' ': () => space.toggle(), ArrowLeft: () => space.nudge(0.09, 0), ArrowRight: () => space.nudge(-0.09, 0), ArrowUp: () => space.nudge(0, 0.07), ArrowDown: () => space.nudge(0, -0.07), '+': () => space.zoom(0.8), '-': () => space.zoom(1.25), '.': () => space.setSpeed(space.speed + 1), ',': () => space.setSpeed(space.speed - 1), PageUp: () => space.close && space.setTilt(space.tilt + 6), PageDown: () => space.close && space.setTilt(space.tilt - 6), q: () => space.close && space.turn(-8), e: () => space.close && space.turn(8), Home: () => space.overview(), r: () => space.flip(), n: () => space.now(), Escape: () => space.unpin(), '/': () => finder.current() };
       const f = act[k] ?? act[k.toLowerCase()]; if (f) { e.preventDefault(); f(); }
       else if (/^[0-9]$/.test(k)) { e.preventDefault(); space.go(['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'][+k]); }
     };
@@ -109,7 +110,7 @@ function Controls({ space }: { space: Space }) {
       <div className="tips"><i className="spot" /><Tip space={space} /></div>
       <div className="side">
         {show && <section className="panel show" aria-label="Che cosa mostrare">
-          {([['orbits', 'Orbite e traiettorie'], ['axes', 'Assi di rotazione'], ['names', 'Nomi'], ['minor', 'Lune irregolari'], ['sats', 'Satelliti artificiali'], ['probes', 'Sonde spaziali'], ['asteroids', 'Asteroidi']] as const).map(([k, l]) =>
+          {([['orbits', 'Orbite e traiettorie'], ['axes', 'Assi di rotazione'], ['names', 'Nomi'], ['minor', 'Lune irregolari'], ['sats', 'Satelliti artificiali'], ['probes', 'Sonde spaziali'], ['asteroids', 'Asteroidi'], ['hover', 'Dati al passaggio del mouse']] as const).map(([k, l]) =>
             <label key={k} className="check"><input type="checkbox" checked={prefs[k]} onChange={(e) => set({ [k]: e.target.checked })} />{l}</label>)}
           <label className="check pick">Sciame meteorico <select value={prefs.shower ?? ''} onChange={(e) => { const s = showerOf(e.target.value); set({ shower: s?.id ?? null }); if (s) { setShow(false); showerFromAbove(space, nextPeak(s, space.jd)); } }}><option value="">Nessuno</option>{SHOWERS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
           <p className="legend">Comete</p>
@@ -121,16 +122,16 @@ function Controls({ space }: { space: Space }) {
         {shower && !show && <ShowersPanel space={space} shower={shower} place={place} onPick={(s) => { set({ shower: s.id }); showerFromAbove(space, nearestPeak(s, space.jd)); }} onClose={() => set({ shower: null })} onSky={openSky} />}
         {card && (wide || !show) && (wide || !shower) && <section className="panel card" aria-label="Scheda del corpo scelto">
           <div className="top"><div><p className="kind">{info.type}</p><h2>{info.b.name}</h2></div><button className="x" aria-label="Chiudi scheda" onClick={() => setCard(false)}>×</button></div>
-          {data && <dl>{info.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-          {data && info.note && <p className="small">{info.note}</p>}
+          {data && !(wide && space.close) && <dl>{info.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+          {data && !(wide && space.close) && info.note && <p className="small">{info.note}</p>}
           <div className="group">
             {!wide && <button className="btn" aria-expanded={data} onClick={() => setData(!data)}>Dati</button>}
-            {many && <button className="btn" onClick={() => space.system(info.b.id)}>Con le lune</button>}
-            {info.b.id !== 'sun' && <button className="btn" onClick={() => space.go(info.b.id)}>Avvicina</button>}
-            {info.b.moon && <button className="btn" onClick={() => space.system(info.b.moon!.planet)}>{info.b.moon.planet === 'earth' ? 'Vai alla Terra' : `Vai a ${space.bodies.get(info.b.moon.planet)!.name}`}</button>}
+            {many && (wide || !space.close) && <button className="btn" onClick={() => space.system(info.b.id)}>Con le lune</button>}
+            {info.b.id !== 'sun' && (wide || !space.close) && <button className="btn" onClick={() => space.go(info.b.id)}>Avvicina</button>}
+            {info.b.moon && (wide || !space.close) && <button className="btn" onClick={() => space.system(info.b.moon!.planet)}>{info.b.moon.planet === 'earth' ? 'Vai alla Terra' : `Vai a ${space.bodies.get(info.b.moon.planet)!.name}`}</button>}
             {info.b.sat && <button className="btn" onClick={() => space.go(info.b.id, 21000 * prefs.scale)}>Vedi l'orbita</button>}
             {info.b.probe && <button className="btn" onClick={() => space.route(info.b.id)}>Vedi la rotta</button>}
-            {info.b.ast && <button className="btn" onClick={() => space.go(info.b.id, Math.max(5, info.b.ast!.a * 3.2) * 149597870)}>Vedi l'orbita</button>}
+            {info.b.ast && (wide || !space.close) && <button className="btn" onClick={() => space.go(info.b.id, Math.max(5, info.b.ast!.a * 3.2) * 149597870)}>Vedi l'orbita</button>}
             {info.b.comet && <button className="btn" onClick={() => space.go(info.b.id, 9 * 149597870)}>Vedi la traiettoria</button>}
           </div>
           {SOURCES[info.b.id] && <div className="ground">
@@ -139,8 +140,13 @@ function Controls({ space }: { space: Space }) {
               <select aria-label="Vai a un luogo della superficie" value="" onChange={(e) => { const p = places(info.b.id)[+e.target.value]; if (p) space.visit(info.b.id, p); }}><option value="">Vai a un luogo</option>{places(info.b.id).map((p, i) => ({ p, i })).filter((x) => x.p.top).sort((a, b) => a.p.name.localeCompare(b.p.name, 'it', { numeric: true })).map(({ p, i }) => <option key={i} value={i}>{p.name}, {p.kind}</option>)}</select>
             </div>
             {space.surface && <>
-              <label className="check"><input type="checkbox" checked={space.full} onChange={(e) => space.setFull(e.target.checked)} />Luce uniforme</label>
-              <p className="small" data-surface>Sotto di te: {space.surface.place}. Quota {space.surface.height}. {space.surface.loading ? 'Scarico il dettaglio.' : `Dettaglio: ${space.surface.detail}.`} Mappa: {space.surface.credit}.{(wide || data) && space.surface.note ? ` ${space.surface.note}` : ''}</p>
+              {HEIGHTS[info.b.id] && <>
+                <label className="lean"><span>Inclinazione</span><input type="range" min={0} max={82} step={1} value={Math.round(space.tilt)} aria-label="Inclinazione della vista" aria-valuetext={`${Math.round(space.tilt)} gradi`} onChange={(e) => space.setTilt(+e.target.value)} /></label>
+                <div className="lean"><span>Rilievo</span><div className="seg" role="group" aria-label="Altezza del rilievo">{[1, 2, 4].map((v) => <button key={v} aria-pressed={space.boost === v} onClick={() => space.setBoost(v)}>{v === 1 ? 'Reale' : `× ${v}`}</button>)}</div></div>
+                {Math.abs(space.heading) > 2 && <div className="group"><button className="btn" onClick={() => space.turn(-space.heading)}>Nord in alto</button></div>}
+              </>}
+              <div className="group light">{HEIGHTS[info.b.id] && <button className="btn" onClick={() => space.lowSun()}>Luce radente</button>}<label className="check"><input type="checkbox" checked={space.full} onChange={(e) => space.setFull(e.target.checked)} />Luce uniforme</label></div>
+              {(wide || data) && <p className="small" data-surface>Al centro: {space.surface.place}. Distanza {space.surface.height}.{space.surface.soil ? ` Altezza del suolo ${space.surface.soil}.` : ''} {space.surface.loading ? 'Scarico il dettaglio.' : `Dettaglio: ${space.surface.detail}.`} Mappa: {space.surface.credit}.{(wide || data) && space.surface.note ? ` ${space.surface.note}` : ''}</p>}
             </>}
           </div>}
           {!!info.b.probe?.encounters.length && <div className="group meets" role="group" aria-label="Rivivi un incontro"><span>Rivivi l'incontro con</span>{info.b.probe.encounters.map((e, k) => <button key={e.jd} className="btn" onClick={() => space.meet(info.b.id, k)}>{space.bodies.get(e.host)!.name}</button>)}</div>}

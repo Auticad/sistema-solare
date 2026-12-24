@@ -1,6 +1,6 @@
 """Prove nel browser vero. Prima: npm run build e npm run preview. Poi: python e2e/prove.py [indirizzo]
 Richiede: pip install playwright, playwright install chromium"""
-import asyncio, re, sys
+import asyncio, re, struct, sys
 from pathlib import Path
 from playwright.async_api import async_playwright
 
@@ -24,8 +24,12 @@ async def land(p):
 TILE = (Path(__file__).parent.parent / 'public/textures/lune/501.jpg').read_bytes(); tiles = []
 async def fake(r): tiles.append(r.request.url); await r.fulfill(body=TILE, content_type='image/jpeg', headers={'Access-Control-Allow-Origin': '*'})
 
+# altezze di Marte: un riquadro LERC tutto a 3000 metri
+FLAT = b'CntZImage ' + struct.pack('<iiiid', 11, 8, 513, 513, .5) + struct.pack('<iiif', 0, 0, 0, 1.) + struct.pack('<iiif', 1, 1, 1 + 513 * 513 * 4, 30000.) + b'\0' + struct.pack('<f', 3000.) * (513 * 513)
+async def fake_dem(r): await r.fulfill(body=FLAT, content_type='application/octet', headers={'Access-Control-Allow-Origin': '*'})
+
 async def open_page(b, errors, **k):
-    c = await b.new_context(locale='it-IT', timezone_id='Europe/Rome', **k); await c.route(re.compile(r'trek\.nasa\.gov|gibs\.earthdata|planetarymaps\.usgs'), fake); p = await c.new_page()
+    c = await b.new_context(locale='it-IT', timezone_id='Europe/Rome', **k); await c.route(re.compile(r'trek\.nasa\.gov|gibs\.earthdata|planetarymaps\.usgs'), fake); await c.route(re.compile(r'astro\.arcgis'), fake_dem); p = await c.new_page()
     p.on('pageerror', lambda e: errors.append(str(e)))
     await p.goto(URL); await p.wait_for_function(f'() => {S}'); return c, p
 
@@ -105,6 +109,8 @@ async def main():
         await p.evaluate(f"{S}.overview()"); await land(p); q = await p.evaluate(ON_LINE, ['mars', WHERE]); await p.mouse.click(*q); tip = p.locator('.tip.pinned'); await tip.wait_for(); await p.mouse.move(q[0] - 60, q[1] + 90); await p.wait_for_timeout(400); check('clic: il riquadro resta fermo', 'Marte' in await tip.inner_text())
         await tip.get_by_role('button', name='Vai a questa data').click(); await p.wait_for_timeout(400); away = await p.evaluate(f"(() => {{ const s = {S}, h = s.hit, m = s.position('mars'); return Math.hypot(...m.map((v, i) => v - h.rel[i])) / Math.hypot(...m); }})()"); check('Vai a questa data: Marte e\' in quel punto', away < 0.003 and 'È qui' in await tip.inner_text(), f'scarto {away * 100:.2f}%')
         await p.keyboard.press('Escape'); check('Esc chiude il riquadro', await p.locator('.tip.pinned').count() == 0)
+        await p.get_by_role('button', name='Mostra', exact=True).click(); box = p.get_by_label('Dati al passaggio del mouse'); await box.uncheck(); await p.get_by_role('button', name='Mostra', exact=True).click(); await p.evaluate(f'{S}.overview()'); await land(p); q = await p.evaluate(ON_LINE, ['mars', WHERE]); await p.mouse.move(q[0] - 40, q[1] + 60); await p.mouse.move(*q); await p.wait_for_timeout(700); check('passaggio del mouse spento: nessun riquadro', await p.locator('.tip').count() == 0)
+        await p.mouse.click(*q); await p.wait_for_timeout(500); check('passaggio del mouse spento: il clic apre ancora il riquadro', await p.locator('.tip.pinned').count() == 1); await p.keyboard.press('Escape'); await p.get_by_role('button', name='Mostra', exact=True).click(); await box.check(); await p.get_by_role('button', name='Mostra', exact=True).click(); await p.evaluate(f'{S}.overview()'); await land(p)
         await p.evaluate(f"{S}.now()"); await p.wait_for_timeout(200); q = await p.evaluate(ON_LINE, ['mars', WHERE]); await p.mouse.click(*q); await p.get_by_role('button', name='Raggiungi', exact=True).click(); await land(p); check('Raggiungi porta al corpo', await p.evaluate(f'{S}.focus') == 'mars' and await p.locator('.tip.pinned').count() == 0)
         # menu a voci e ricerca unica
         await sec('Sonde spaziali'); await sec('Comete in viaggio'); check('menu: una sola voce aperta', await p.locator('.fold.on').count() == 1 and await p.locator('.fold.on h3', has_text='Comete').count() == 1)
@@ -120,16 +126,29 @@ async def main():
         check('offline: app e texture disponibili', tex == 45, str(tex)); await c.close()
 
         # superfici da vicino
-        c, p = await open_page(b, errors, viewport={'width': 1440, 'height': 860}); G = f"(() => {{ const s = {S}, f = s.surfaces.get(s.focus); return {{ g: s.ground, d: s.dist, near: s.close, full: s.full, shown: f ? [...f.patches.values()].filter(q => q.mesh.visible).length : 0 }}; }})()"
+        c, p = await open_page(b, errors, viewport={'width': 1000, 'height': 600}); G = f"(() => {{ const s = {S}, f = s.surfaces.get(s.focus); return {{ g: s.ground, d: s.dist, near: s.close, full: s.full, shown: f ? [...f.patches.values()].filter(q => q.mesh.visible).length : 0 }}; }})()"
         await p.evaluate(f"{S}.go('m:301')"); await land(p); check('superficie: da lontano non scarica nulla', not tiles, str(len(tiles)))
-        find = p.get_by_label('Cerca corpi, luoghi, eventi'); await find.fill('tycho'); await p.locator('.found button', has_text='Tycho').first.click(); await land(p); await p.wait_for_function(f"() => {S}.surfaces.get('m:301')?.finest >= 6", timeout=60000); g = await p.evaluate(G)
+        await p.get_by_role('button', name='Cerca', exact=True).click() if not await p.locator('.bodies').count() else None; find = p.get_by_label('Cerca corpi, luoghi, eventi'); await find.fill('tycho'); await p.locator('.found button', has_text='Tycho').first.click(); await land(p); await p.wait_for_function(f"() => {S}.surfaces.get('m:301')?.finest >= 6", timeout=60000); g = await p.evaluate(G)
         check('superficie: la ricerca scende su Tycho', abs(g['g']['lat'] + 43.3) < .01 and abs(g['g']['lon'] + 11.2) < .01 and g['shown'] > 5 and g['d'] - 1737.4 < 400, str(g))
-        await p.evaluate(f'{S}.setSpeed(3)'); await p.wait_for_timeout(2500); q = await p.evaluate(f"(() => {{ const s = {S}, b = s.bodies.get('m:301'), n = s.toward(b, -43.3, -11.2), r = s.posOf(b).map((v, i) => v + n[i] * b.radius - s.cam[i]), v = s.project(r); return [v.x - s.cx * s.w, v.y - s.cy * s.h]; }})()")
+        await p.evaluate(f'{S}.setSpeed(3)'); await p.wait_for_timeout(2500); q = await p.evaluate(f"(() => {{ const s = {S}, b = s.bodies.get('m:301'), n = s.toward(b, -43.3, -11.2), r = s.posOf(b).map((v, i) => v + n[i] * (b.radius + s.soil(n)) - s.cam[i]), v = s.project(r); return [v.x - s.cx * s.w, v.y - s.cy * s.h]; }})()")
         check('superficie: la vista segue il suolo mentre il tempo scorre', max(map(abs, q)) < 6, str([round(v, 1) for v in q]))
-        await p.evaluate(f'{S}.playing = false'); await p.mouse.click(720, 300); await p.wait_for_timeout(400); check('superficie: un clic sul suolo non riporta in alto', (await p.evaluate(G))['near'])
+        await p.evaluate(f'{S}.playing = false'); await p.mouse.click(520, 330); await p.wait_for_timeout(400); check('superficie: un clic sul suolo non riporta in alto', (await p.evaluate(G))['near'])
         for _ in range(40): await p.mouse.wheel(0, -120)
-        await p.wait_for_timeout(500); g = await p.evaluate(G); check('superficie: la quota minima e\' rispettata', 60 < g['d'] - 1737.4 < 80, str(round(g['d'] - 1737.4)))
-        before = g['g']; await p.mouse.move(720, 400); await p.mouse.down(); await p.mouse.move(720, 500, steps=5); await p.mouse.up(); await p.wait_for_timeout(300); g = await p.evaluate(G); check('superficie: trascinare in basso porta a nord, di poco', .05 < g['g']['lat'] - before['lat'] < 2 and abs(g['g']['lon'] - before['lon']) < .5, str([before, g['g']]))
+        await p.wait_for_timeout(500); g = await p.evaluate(G); check('superficie: la quota minima e\' rispettata', 20 < g['d'] - 1737.4 < 40, str(round(g['d'] - 1737.4)))
+        before = g['g']; await p.mouse.move(520, 300); await p.mouse.down(); await p.mouse.move(520, 380, steps=5); await p.mouse.up(); await p.wait_for_timeout(300); g = await p.evaluate(G); check('superficie: trascinare in basso porta a nord, di poco', .02 < g['g']['lat'] - before['lat'] < 2 and abs(g['g']['lon'] - before['lon']) < .5, str([before, g['g']]))
+        # rilievo di Luna e Marte
+        SKY = f"(() => {{ const s = {S}, q = s.relief, n = s.camDir, at = s.posOf(s.bodies.get(s.focus)), o = s.cam.map((v, i) => v - at[i]), D = Math.hypot(...o), R = s.bodies.get(s.focus).radius; const sun = Math.hypot(...at); return {{ amp: q?.r.amp, soil: s.surface?.soil, tilt: s.tilt, head: s.heading, boost: s.boost, el: Math.asin(-n.reduce((a, v, i) => a + v * at[i], 0) / sun) * 180 / Math.PI, clear: D - R - s.soil(o.map((v) => v / D)) * s.boost }}; }})()"
+        await p.evaluate(f"{S}.go('m:301')"); await land(p); await p.locator('.ground select').select_option(label='Copernicus, cratere'); await land(p); await p.wait_for_function(f'() => {S}.relief?.r.amp >= 1', timeout=120000); r = await p.evaluate(SKY)
+        check('rilievo: altezze della Luna caricate, vista inclinata', r['tilt'] > 50 and r['soil'].startswith('-3'), str(r))
+        await p.get_by_role('button', name='Luce radente').click(); await p.wait_for_timeout(600); r = await p.evaluate(SKY); check('rilievo: luce radente, Sole a 9 gradi', abs(r['el'] - 9) < .3, str(round(r['el'], 2)))
+        await p.get_by_label('Inclinazione della vista').fill('82'); await p.evaluate(f"(() => {{ const s = {S}; s.zoom(.01); }})()"); low = 1e9
+        for _ in range(8): await p.evaluate(f"{S}.nudge(.6, .5)"); await p.wait_for_timeout(250); low = min(low, (await p.evaluate(SKY))['clear'])
+        check('rilievo: la camera non entra mai nel terreno', low > 1.5, str(round(low, 2)))
+        await p.get_by_role('button', name='× 4').click(); await p.wait_for_timeout(500); r = await p.evaluate(SKY); check('rilievo: ingrandito 4 volte, ancora sopra il terreno', r['boost'] == 4 and r['clear'] > 1.5, str(round(r['clear'], 2))); await p.evaluate(f"{S}.setBoost(1); {S}.setTilt(60); {S}.zoom(4)")
+        t0 = (await p.evaluate(SKY)); await p.mouse.move(500, 250); await p.mouse.down(button='right'); await p.mouse.move(560, 330, steps=4); await p.mouse.up(button='right'); await p.wait_for_timeout(300); r = await p.evaluate(SKY); check('rilievo: tasto destro inclina e gira', r['tilt'] < t0['tilt'] - 10 and abs(r['head']) > 10, str([r['tilt'], r['head']]))
+        await p.get_by_role('button', name='Nord in alto').click(); await p.wait_for_timeout(300); check('rilievo: nord in alto', abs((await p.evaluate(SKY))['head']) < .1)
+        await p.evaluate(f"{S}.go('mars')"); await land(p); await p.locator('.ground select').select_option(label='Gale, cratere'); await land(p); await p.wait_for_function(f"() => {S}.relief?.id === 'mars' && {S}.relief.r.amp >= 1", timeout=120000); check('rilievo: altezze di Marte lette dal servizio', (await p.evaluate(SKY))['soil'] == '+3000 m', str((await p.evaluate(SKY))['soil']))
+
         for id in ('mars', 'earth', 'mercury', 'pluto', 'a:1', 'a:4', 'm:502', 'm:602'):
             await p.evaluate(f"{S}.go('{id}')"); await land(p); await p.locator('.ground select').select_option(index=1); await land(p); await p.wait_for_function(f"() => {S}.surfaces.get('{id}')?.finest > 0", timeout=60000); g = await p.evaluate(G); check(f'superficie: {id}', g['shown'] > 0 and g['near'], str(g['shown']))
         await p.get_by_label('Luce uniforme').set_checked(True); await p.wait_for_timeout(300); check('superficie: luce uniforme', (await p.evaluate(G))['full'])

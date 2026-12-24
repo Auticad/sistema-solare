@@ -31,9 +31,9 @@ export interface Tile { key: string; z: number; x: number; y: number; /** ovest 
 export function tileAt(s: Source, z: number, x: number, y: number): Tile { const b = box(s, z, x, y); return { key: `${z}/${x}/${y}`, z, x, y, w: b.w - s.shift, n: b.n, d: b.d, dist: 0, thin: 1 }; }
 
 /** Riquadri da mostrare. cam: posizione della camera nel sistema del corpo, in raggi; fwd: direzione dello sguardo; half: semiangolo del cono visibile;
- *  pxk: punti dello schermo per radiante. */
-export function choose(s: Source, cam: Vec3, fwd: Vec3, half: number, pxk: number, max = 140): Tile[] {
-  const D = Math.hypot(...cam), up: Vec3 = [cam[0] / D, cam[1] / D, cam[2] / D], horizon = Math.acos(Math.min(1, 1 / D)), out: Tile[] = [], list: Tile[] = [];
+ *  pxk: punti dello schermo per radiante; tall: di quanto le cime piu' alte spuntano oltre l'orizzonte, in radianti. */
+export function choose(s: Source, cam: Vec3, fwd: Vec3, half: number, pxk: number, max = 140, tall = 0): Tile[] {
+  const D = Math.hypot(...cam), up: Vec3 = [cam[0] / D, cam[1] / D, cam[2] / D], horizon = Math.acos(Math.min(1, 1 / D)) + tall, out: Tile[] = [], list: Tile[] = [];
   const look = (z: number, x: number, y: number) => {
     const t = tileAt(s, z, x, y); if (t.n <= -90 + 1e-9 || t.w + s.shift >= 180 - 1e-9) return;
     // punto del riquadro piu' vicino alla verticale della camera, e raggio angolare del riquadro

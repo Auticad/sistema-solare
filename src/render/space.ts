@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { SOURCES, choose, onBody } from '../engine/tiles';
 import { places, type Spot } from '../data/luoghi';
 import { Surface } from './surface';
+import { Relief } from './relief';
+import { HEIGHTS } from '../engine/heights';
 import starsRaw from '../data/stelle.json';
 import { ASTEROIDS, APPROACHES, Cloud, DWARFS, asteroidConic, asteroidPosition, classOf, flyby, guessDiameter, type Asteroid } from '../engine/asteroids';
 import { COMETS, cometDays, cometMagnitude, cometPoint, cometPosition, reach, universal, type Comet } from '../engine/comets';
@@ -54,7 +56,7 @@ const light = (v: number) => { const s = v / 299792.458; return s > 5400 ? `${nu
 /** Da indice lungo una linea fatta con trail() al parametro u, da -1 a 1. */
 const along = (first: number, N: number) => (s: number) => { const v = ((first + s) / N) * 2 - 1; return v * Math.abs(v); };
 
-interface Fly { t: number; ta: number; tb: number; d0: number; dm: number; d1: number; pan: Vec3; yaw0: number; yaw1: number; pitch0: number; pitch1: number; spot?: { lat: number; lon: number } }
+interface Fly { t: number; ta: number; tb: number; d0: number; dm: number; d1: number; pan: Vec3; yaw0: number; yaw1: number; pitch0: number; pitch1: number; tilt0: number; tilt1: number; spot?: { lat: number; lon: number } }
 
 export class Space {
   jd = toJd(Date.now()); playing = true; reverse = false; speed = 5; focus = 'sun'; prefs: Prefs;
@@ -77,7 +79,8 @@ export class Space {
   private glow!: THREE.Sprite; private stars!: THREE.Points; private geos: THREE.BufferGeometry[] = []; private lumps: THREE.BufferGeometry[] = []; private axisGeo!: THREE.BufferGeometry;
   private labels = new Map<string, HTMLButtonElement>(); private subs = new Set<() => void>(); private version = 0; private lastTick = 0; private backSpeed: number | null = null;
 
-  /** Punto del suolo sotto la camera, quando la vista e' agganciata alla superficie. */ private ground: { id: string; lat: number; lon: number } | null = null; private roll = 0; private surfaces = new Map<string, Surface>(); private spotTags = new Map<string, HTMLButtonElement>(); /** luce uniforme sulla superficie vista da vicino */ full = false;
+  /** Punto del suolo sotto la camera, quando la vista e' agganciata alla superficie. */ private ground: { id: string; lat: number; lon: number } | null = null; private roll = 0; private surfaces = new Map<string, Surface>(); private spotTags = new Map<string, HTMLButtonElement>(); /** luce uniforme sulla superficie vista da vicino */ full = false; /** inclinazione della vista e direzione in alto nello schermo, in gradi */ tilt = 0; heading = 0; /** quante volte e' ingrandito il rilievo */ boost = 1;
+  private relief: { id: string; r: Relief } | null = null; private slant = 0; private stepDt = 0.016;
   private hoverLine!: THREE.LineSegments; private pointer: { x: number; y: number } | null = null; /** corpo di cui il mouse indica il nome */ private named: string | null = null; private hit: Hit | null = null; private lookAt = 0; private lookX = NaN; private tipSubs = new Set<() => void>(); private tipVersion = 0; private tipAt = 0; private first = 0; private big: { rel: Vec3; d: number; r: number; id: string }[] = [];
   /** Riquadro con i dati del punto: la scena ne aggiorna la posizione a ogni fotogramma. */ tipBox: HTMLElement | null = null;
 
@@ -95,7 +98,7 @@ export class Space {
   subscribeTip = (f: () => void) => { this.tipSubs.add(f); return () => { this.tipSubs.delete(f); }; };
   getTipVersion = () => this.tipVersion;
   private emitTip() { this.tipVersion++; this.tipAt = performance.now(); for (const f of this.tipSubs) f(); }
-  dispose() { this.dead = true; for (const s of this.surfaces.values()) s.dispose(); cancelAnimationFrame(this.raf); this.renderer.dispose(); this.labelBox.replaceChildren(); this.unbind(); }
+  dispose() { this.dead = true; this.relief?.r.dispose(); for (const s of this.surfaces.values()) s.dispose(); cancelAnimationFrame(this.raf); this.renderer.dispose(); this.labelBox.replaceChildren(); this.unbind(); }
 
   // ---------- catalogo ----------
   private buildBodies() {
@@ -227,11 +230,11 @@ export class Space {
     const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.step(dt); if (!this.hold) this.draw();
     if (now - this.lastTick > 220) { this.lastTick = now; this.emit(); }
   };
-  private step(dt: number) {
+  private step(dt: number) { this.stepDt = dt;
     const e = 1 - Math.exp(-dt * 7); this.cx += (this.free.x - this.cx) * e; this.cy += (this.free.y - this.cy) * e;
     if (this.playing) { const j = this.jd + (this.rate() * dt) / 86400; this.jd = clampJd(j); if (j !== this.jd) { this.playing = false; this.say(`Le orbite dei pianeti sono valide dal ${new Date(Date.UTC(1800, 0, 1)).getUTCFullYear()} al 2050`); } }
     this.compute(); if (this.ground && !this.fly) this.follow3d();
-    if (this.fly) { this.fly.t += dt; if (this.fly.t >= this.fly.ta + this.fly.tb) { this.dist = this.fly.d1; this.yaw = this.fly.yaw1; this.pitch = this.fly.pitch1; const o = this.fly.spot; this.fly = null; this.anchor(); if (o && this.ground) { this.ground = { id: this.focus, ...o }; this.follow3d(); } this.emit(); } }
+    if (this.fly) { this.fly.t += dt; if (this.fly.t >= this.fly.ta + this.fly.tb) { this.dist = this.fly.d1; this.yaw = this.fly.yaw1; this.pitch = this.fly.pitch1; this.tilt = this.fly.tilt1; const o = this.fly.spot; this.fly = null; this.anchor(); if (o && this.ground) { this.ground = { id: this.focus, ...o }; this.follow3d(); } this.emit(); } }
     else if (!this.pointers.size && (Math.abs(this.spinV.x) > 1e-4 || Math.abs(this.spinV.y) > 1e-4)) { this.rotate(this.spinV.x * dt, this.spinV.y * dt); const k = Math.exp(-dt * 5); this.spinV.x *= k; this.spinV.y *= k; }
   }
   /** Direzione dal centro del corpo scelto a un punto del suo suolo. */
@@ -242,6 +245,8 @@ export class Space {
   /** Segna il punto del suolo sotto la camera, cosi' il corpo non scorre via mentre ruota. */
   private anchor() { if (!this.close) { this.ground = null; return; } const b = this.bodies.get(this.focus)!, a = this.axesOf(b, tdb(this.jd)), d = this.camDir; this.ground = { id: b.id, lat: Math.asin(Math.max(-1, Math.min(1, dot(d, a.z)))) / RAD, lon: Math.atan2(dot(d, a.y), dot(d, a.x)) / RAD }; }
   private follow3d() { const g = this.ground!, b = this.bodies.get(this.focus)!; if (g.id !== b.id || !this.close) { this.ground = null; return; } this.aim(this.toward(b, g.lat, g.lon)); }
+  /** Altezza del suolo, in km, nella direzione data dal centro del corpo scelto. */
+  private soil(d: Vec3) { const q = this.relief; if (!q || q.id !== this.focus || !q.r.ready) return 0; const a = this.axesOf(this.bodies.get(this.focus)!, tdb(this.jd)); return q.r.at(Math.asin(Math.max(-1, Math.min(1, dot(d, a.z)))) / RAD, Math.atan2(dot(d, a.y), dot(d, a.x)) / RAD); }
   private aim(d: Vec3) { this.pitch = Math.asin(Math.max(-1, Math.min(1, d[2]))); this.yaw += ((Math.atan2(d[1], d[0]) - this.yaw + Math.PI * 3) % TAU + TAU) % TAU - Math.PI; }
   private place() {
     const f = this.bodies.get(this.focus)!; let c = this.posOf(f); if (!c) c = this.planetPos.get('earth')!;
@@ -250,13 +255,19 @@ export class Space {
       const a = y.ta ? smooth(clamp01(y.t / y.ta)) : 1, b = smooth(clamp01((y.t - y.ta) / y.tb)), all = smooth(clamp01(y.t / (y.ta + y.tb)));
       this.dist = y.t < y.ta ? y.d0 * (y.dm / y.d0) ** a : y.dm * (y.d1 / y.dm) ** b;
       const frac = y.t < y.ta ? 1 : y.dm / y.d1 > 1.5 ? (this.dist - y.d1) / (y.dm - y.d1) : 1 - b;
-      c = add(c, mul(y.pan, frac)); this.yaw = y.yaw0 + (y.yaw1 - y.yaw0) * all; this.pitch = y.pitch0 + (y.pitch1 - y.pitch0) * all;
+      c = add(c, mul(y.pan, frac)); this.yaw = y.yaw0 + (y.yaw1 - y.yaw0) * all; this.pitch = y.pitch0 + (y.pitch1 - y.pitch0) * all; this.tilt = y.tilt0 + (y.tilt1 - y.tilt0) * all;
     }
-    const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), d: Vec3 = [cp * cy, cp * sy, sp];
+    const c0 = c, cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), d: Vec3 = [cp * cy, cp * sy, sp];
     this.cam = add(c, mul(d, this.dist)); this.fwd = mul(d, -1); this.right = [-sy, cy, 0]; this.up = cross(this.right, this.fwd); this.roll = 0;
     if (SOURCES[f.id]) { // avvicinandosi al suolo il nord del corpo si porta in alto
       const w = smooth(clamp01((NEAR - this.dist / (f.radius * this.prefs.scale)) / 0.8)); if (w > 0) { const z = this.axesOf(f, tdb(this.jd)).z; this.roll = w * Math.atan2(-dot(z, this.right), dot(z, this.up)); const c = Math.cos(this.roll), s = Math.sin(this.roll), R = this.right, U = this.up; this.right = add(mul(R, c), mul(U, s)); this.up = add(mul(U, c), mul(R, -s)); }
-    }
+      this.slant = this.tilt * RAD * smooth(clamp01((1.95 - this.dist / (f.radius * this.prefs.scale)) / 0.5));
+      if (this.slant > 1e-4 || this.heading) { // la camera gira attorno al punto del suolo che sta guardando
+        const r = f.radius * this.prefs.scale, H = this.heading * RAD * w, c = Math.cos(H), s = Math.sin(H), F = add(mul(this.up, c), mul(this.right, s)); this.right = add(mul(this.right, c), mul(this.up, -s)); this.roll -= H;
+        const e = this.soil(d) * this.boost * this.prefs.scale, a = this.slant, u = add(mul(d, Math.cos(a)), mul(F, -Math.sin(a))), pivot = add(c0, mul(d, r + e)); let eye = add(pivot, mul(u, this.dist - r)); const o = sub(eye, c0), D = len(o), low = r + this.soil(mul(o, 1 / D)) * this.boost * this.prefs.scale + 0.0012 * r; if (D < low) eye = add(c0, mul(o, low / D)); // mai sotto le montagne
+        this.cam = eye; this.fwd = unit(sub(pivot, eye)); this.up = unit(cross(this.right, this.fwd)); this.right = cross(this.fwd, this.up);
+      }
+    } else this.slant = 0;
     this.camera.up.set(...T3(this.up)); this.camera.position.set(0, 0, 0); this.camera.setViewOffset(this.w, this.h, (0.5 - this.cx) * this.w, (0.5 - this.cy) * this.h, this.w, this.h); this.camera.lookAt(...T3(this.fwd)); this.camera.updateMatrixWorld(); this.pxk = this.h / 2 / Math.tan((FOV / 2) * RAD);
   }
   private project(rel: Vec3) { const z = dot(rel, this.fwd), k = this.pxk / Math.max(z, 1e-9); return { z, x: this.w * this.cx + dot(rel, this.right) * k, y: this.h * this.cy - dot(rel, this.up) * k }; }
@@ -394,10 +405,21 @@ export class Space {
   /** Riquadri ad alta risoluzione: si scaricano solo per il corpo scelto, quando la mappa di base non basta piu'. */
   private showSurface(b: Body, rel: Vec3, ax: { x: Vec3; y: Vec3; z: Vec3 }, mesh: THREE.Mesh) {
     const own = b.id === this.focus, d = len(rel), r = b.radius * this.prefs.scale, u = (mesh.material as THREE.ShaderMaterial).uniforms, h = d / r - 1; u.full.value = own && this.full ? 1 : 0; u.cloudK.value = own ? smooth(clamp01((h - 0.25) / 0.6)) : 1;
-    let s = this.surfaces.get(b.id); if (!own || (r * this.pxk) / d < 300) { s?.hide(); return; }
-    if (!s) { for (const [k, o] of this.surfaces) { o.dispose(); this.surfaces.delete(k); } s = new Surface(b.id, SOURCES[b.id], this.scene, mesh.material as THREE.ShaderMaterial, () => this.say(navigator.onLine === false ? 'Senza rete: il dettaglio della superficie non si può scaricare' : 'Il dettaglio della superficie non arriva: riprovo fra poco')); this.surfaces.set(b.id, s); }
+    let s = this.surfaces.get(b.id); if (!own || (r * this.pxk) / d < 300) { s?.hide(); if (u.expo) u.expo.value = 1; return; }
+    const tall = HEIGHTS[b.id]; if (tall && this.relief?.id !== b.id) { this.relief?.r.dispose(); this.relief = { id: b.id, r: new Relief(b.id, b.radius, () => this.say('Le altezze del suolo non arrivano: per ora la superficie resta liscia')) }; for (const [k, o] of this.surfaces) { o.dispose(); this.surfaces.delete(k); } s = undefined; }
+    if (!s) { for (const [k, o] of this.surfaces) { o.dispose(); this.surfaces.delete(k); } s = new Surface(b.id, SOURCES[b.id], this.scene, mesh.material as THREE.ShaderMaterial, () => this.say(navigator.onLine === false ? 'Senza rete: il dettaglio della superficie non si può scaricare' : 'Il dettaglio della superficie non arriva: riprovo fra poco'), tall ? this.relief!.r.uniforms : null); this.surfaces.set(b.id, s); }
     const local = (v: Vec3): Vec3 => [dot(v, ax.x), dot(v, ax.y), dot(v, ax.z)], squash = mesh.matrix.elements, rp = Math.hypot(squash[4], squash[5], squash[6]) / r, cam = local(mul(rel, -1 / r)); cam[2] /= rp;
     const x = Math.max(this.cx, 1 - this.cx) * this.w, y = Math.max(this.cy, 1 - this.cy) * this.h, now = performance.now();
+    if (tall) {
+      // con il Sole basso l'esposizione aumenta, come fa l'occhio: altrimenti alba e tramonto sarebbero quasi neri
+      const up = this.camDir, el = dot(up, unit(mul(add(this.cam, rel), -1))), w = this.full ? 0 : smooth(clamp01((1.7 - this.dist / r) / 0.6)); u.expo.value += (1 + w * (Math.max(1, Math.min(2.4, (0.75 / Math.max(el, 0.08)) ** 0.75)) - 1) - u.expo.value) * Math.min(1, this.stepDt * 4);
+      const g = this.ground ?? { lat: Math.asin(Math.max(-1, Math.min(1, cam[2] / Math.hypot(...cam)))) / RAD, lon: Math.atan2(cam[1], cam[0]) / RAD }, D = Math.hypot(...cam), reach = this.dist / r - 1, q = this.relief!.r;
+      const seen = Math.min(Math.acos(Math.min(1, 1 / D)) + reach * Math.sin(this.slant) + 0.1, 1.5); // fino all'orizzonte, con margine per le cime
+      q.update(g.lat, g.lon, Math.max(0.35, Math.min(seen, reach * (0.6 + 0.35 * Math.sin(this.slant))) / RAD), seen / RAD, this.boost, now, this.stepDt);
+      // la sfera di base scende sotto il punto piu' basso, altrimenti coprirebbe i bacini
+      const m = mesh.matrix.clone(), sink = 1 + ((tall.low / 1000) * 1.03 * this.boost * q.amp) / b.radius; if (q.amp > 0) mesh.matrix.scale(new THREE.Vector3(sink, sink, sink));
+      s.update(choose(SOURCES[b.id], cam, local(this.fwd), Math.atan(Math.hypot(x, y) / this.pxk) + 0.06, this.pxk, 140, Math.sqrt((2 * tall.high * this.boost) / 1000 / b.radius)), m, now); return;
+    }
     s.update(choose(SOURCES[b.id], cam, local(this.fwd), Math.atan(Math.hypot(x, y) / this.pxk) + 0.04, this.pxk), mesh.matrix, now);
   }
   private showCraft(b: Body, rel: Vec3, used: Set<string>) {
@@ -450,9 +472,9 @@ export class Space {
   }
   /** Aggiorna cio' che sta sotto il mouse e mette in evidenza la sua traiettoria. */
   private follow() {
-    const now = performance.now(), m = this.pointer;
+    const now = performance.now(), on = this.prefs.hover, m = on ? this.pointer : null; if (!on && this.canvas.style.cursor === 'pointer') this.canvas.style.cursor = 'grab';
     if (!this.hit?.pinned) {
-      const tag = this.named && !this.labels.get(this.named)?.hidden ? this.bodies.get(this.named) : undefined;
+      const tag = on && this.named && !this.labels.get(this.named)?.hidden ? this.bodies.get(this.named) : undefined;
       if (tag && !this.fly) { if (this.hit?.b !== tag || this.hit.line || now - this.tipAt > 250) { this.hit = { b: tag, line: null, host: null, rel: [0, 0, 0], t: 0, pinned: false }; this.emitTip(); } }
       else if (!m || this.pointers.size || this.fly) { if (this.hit) { this.hit = null; this.emitTip(); } }
       else if (m.x + m.y * 7919 !== this.lookX || now - this.lookAt > 120) {
@@ -617,8 +639,8 @@ export class Space {
     if (this.prefs.names && at && SOURCES[b.id] && this.close) {
       const rel = sub(at, this.cam), ax = this.axesOf(b, tdb(this.jd)), r = b.radius * this.prefs.scale, rp = (this.meshes.get(b.id)?.mesh.matrix.elements ?? null), q = rp ? Math.hypot(rp[4], rp[5], rp[6]) / r : 1, D = len(rel), list: { p: Spot; i: number; x: number; y: number; px: number }[] = [], view = Math.min(this.free.w, this.free.h);
       places(b.id).forEach((p, i) => {
-        const v = onBody(p.lat, p.lon), n = add(add(mul(ax.x, v[0]), mul(ax.y, v[1])), mul(ax.z, v[2])), e = add(rel, add(add(mul(ax.x, v[0] * r), mul(ax.y, v[1] * r)), mul(ax.z, v[2] * r * q))), d = len(e);
-        if (-dot(n, e) / d < 0.16) return; const px = ((p.size * this.prefs.scale) * this.pxk) / d, s = this.project(e); if (s.z <= 0 || (!p.top && px < 34) || (p.top && p.size && px < 9) || px > view * 1.5) return; if (!p.size && D > r * 1.35) return;
+        const v = onBody(p.lat, p.lon), n = add(add(mul(ax.x, v[0]), mul(ax.y, v[1])), mul(ax.z, v[2])), hs = this.relief?.id === b.id ? this.relief.r.at(p.lat, p.lon) * this.boost * this.prefs.scale : 0, e = add(add(rel, mul(n, hs)), add(add(mul(ax.x, v[0] * r), mul(ax.y, v[1] * r)), mul(ax.z, v[2] * r * q))), d = len(e);
+        if (-dot(n, e) / d < (this.slant > 0.2 ? 0.05 : 0.16)) return; const px = ((p.size * this.prefs.scale) * this.pxk) / d, s = this.project(e); if (s.z <= 0 || (!p.top && px < 34) || (p.top && p.size && px < 9) || px > view * 1.5) return; if (!p.size && D > r * 1.35) return;
         list.push({ p, i, x: s.x, y: s.y, px });
       });
       list.sort((a, c) => +c.p.top - +a.p.top || c.px - a.px);
@@ -641,12 +663,12 @@ export class Space {
   private get narrow() { return Math.max(1, (0.86 * this.h) / Math.min(this.free.w, this.free.h)); }
   private say(s: string) { this.notice = s; this.emit(); }
   /** Quota minima: un punto della mappa occupa circa un punto e mezzo dello schermo. */
-  private floor(b: Body) { return Math.max(0.02 * b.radius, ((SOURCES[b.id].res / 1000) * this.pxk) / 1.5) * this.prefs.scale; }
+  private floor(b: Body) { return Math.max((HEIGHTS[b.id] ? 0.012 : 0.02) * b.radius, ((SOURCES[b.id].res / 1000) * this.pxk) / (HEIGHTS[b.id] ? 3 : 1.5)) * this.prefs.scale; }
   private limits(): [number, number] { const b = this.bodies.get(this.focus)!; const s = SOURCES[b.id]; if (s) return [b.radius * this.prefs.scale + this.floor(b), 700 * AU]; return [b.comet ? 3e4 : b.sat || b.probe ? b.radius * this.prefs.scale * 1.6 : b.radius * this.prefs.scale * 1.25, 700 * AU]; }
   private niceDist(b: Body): number { const narrow = this.narrow; if (b.id === 'sun') return b.radius * this.prefs.scale * 6 * narrow; if (b.comet) return 0.9 * AU * narrow; return b.radius * this.prefs.scale * (b.id === 'saturn' ? 7.5 : b.sat || b.probe ? 4.2 : 4.6) * narrow; }
   /** Vola verso un corpo. */
   go(id: string, dist?: number, view?: { yaw: number; pitch: number }, spot?: { lat: number; lon: number }) {
-    const b = this.bodies.get(id); if (!b) return; if (id !== this.focus && !spot) this.full = false; this.ground = null; const to = this.posOf(b);
+    const b = this.bodies.get(id); if (!b) return; if (id !== this.focus && !spot) this.full = false; if (id !== this.focus) this.heading = 0; this.ground = null; const lean = spot && HEIGHTS[id] ? 58 : id === this.focus && dist ? this.tilt : 0; const to = this.posOf(b);
     if (!to && b.probe) { this.say(tdb(this.jd) < b.probe.start ? `${b.name} è partita il ${b.probe.launch}: scegli una data successiva` : `${b.name}: la rotta pubblicata da JPL finisce il ${new Date((b.probe.end - 2440587.5) * 864e5).toLocaleDateString('it-IT')}`); return; }
     if (!to) { this.say(`${b.name}: i dati orbitali valgono solo entro ${VALID_DAYS} giorni dalla loro data. Torna ad «Adesso».`); return; }
     this.place(); const looking = add(this.cam, mul(this.fwd, this.dist)), pan = sub(looking, to), d1 = dist ?? this.niceDist(b), gap = len(pan), dm = Math.max(this.dist, d1, gap > Math.max(this.dist, d1) * 0.6 ? gap * 1.15 : 0);
@@ -654,7 +676,7 @@ export class Space {
     if (!view && (!dist || b.ast) && b.kind !== 'sole' && !b.comet) { const s = unit(mul(to, -1)); yaw1 = Math.atan2(s[1], s[0]) + (b.probe?.l2 ? 2.15 : 0.75); if (b.id === 'saturn') pitch1 = this.litSide(yaw1); } // dal lato illuminato, con un po' d'ombra
     yaw1 = this.yaw + ((yaw1 - this.yaw + Math.PI * 3) % TAU + TAU) % TAU - Math.PI;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.fly = { t: calm ? 99 : 0, ta: dm > this.dist * 1.05 ? Math.min(1.5, 0.35 + 0.16 * Math.log(dm / this.dist)) : 0, tb: Math.min(3, 0.8 + 0.17 * Math.log(dm / d1)), d0: this.dist, dm, d1, pan, yaw0: this.yaw, yaw1, pitch0: this.pitch, pitch1, spot };
+    this.fly = { t: calm ? 99 : 0, ta: dm > this.dist * 1.05 ? Math.min(1.5, 0.35 + 0.16 * Math.log(dm / this.dist)) : 0, tb: Math.min(3, 0.8 + 0.17 * Math.log(dm / d1)), d0: this.dist, dm, d1, pan, yaw0: this.yaw, yaw1, pitch0: this.pitch, pitch1, tilt0: this.tilt, tilt1: lean, spot };
     this.focus = id; this.spinV = { x: 0, y: 0 }; this.unpin();
     // da vicino il tempo veloce renderebbe illeggibile la rotazione
     const cap = b.sat ? 1 : b.kind === 'pianeta' || b.kind === 'luna' || b.kind === 'asteroide' ? 3 : 8;
@@ -689,12 +711,28 @@ export class Space {
   /** Scende verso il suolo sotto la camera, dal lato illuminato. */
   descend() { const b = this.bodies.get(this.focus)!, at = this.posOf(b); if (!at || !SOURCES[b.id]) return; this.slow(); const s = unit(mul(at, -1)), a = Math.atan2(s[1], s[0]) + 0.6, lit = dot(this.camDir, s) > 0.25; this.go(b.id, b.radius * this.prefs.scale * 1.4, lit ? { yaw: this.yaw, pitch: this.pitch } : { yaw: a, pitch: 0.15 }); }
   /** Vicino al suolo il tempo scorre piano, altrimenti la notte arriva in pochi secondi. */ private slow() { if (this.speed > 1) { this.backSpeed ??= this.speed; this.speed = 1; } }
+  setTilt(v: number) { this.fly = null; this.tilt = Math.max(0, Math.min(82, v)); if (!this.ground) this.anchor(); this.emit(); }
+  /** Gira la vista attorno al punto guardato. */
+  turn(deg: number) { this.heading = (((this.heading + deg) % 360) + 540) % 360 - 180; this.emit(); }
+  setBoost(v: number) { this.boost = v; this.emit(); }
+  /** Porta il tempo a quando il Sole e' basso sul punto guardato: le ombre si allungano. */
+  lowSun() {
+    const b = this.bodies.get(this.focus)!, g = this.ground; if (!g || !HEIGHTS[b.id]) return; const n = onBody(g.lat, g.lon);
+    const rise = (jd: number) => {
+      const t = tdb(jd), o: Vec3 = b.moon ? moonOffset(b.moon, t)! : [0, 0, 0], p = add(planetPosition(PLANETS.find((x) => x.id === (b.moon ? 'earth' : b.id))!, t), o); let a: { x: Vec3; y: Vec3; z: Vec3 };
+      if (b.planet) a = bodyAxes(b.planet.spin, t, t); else { const x = unit(mul(o, -1)), z = eqToEcl(fromRaDec(269.9949, 66.5392)), y = unit(cross(z, x)); a = { x, y, z: cross(x, y) }; }
+      return Math.asin(dot(unit(mul(p, -1)), add(add(mul(a.x, n[0]), mul(a.y, n[1])), mul(a.z, n[2])))) / RAD;
+    };
+    const day = b.moon ? 29.53 : 1.0275, K = 240, from = this.jd + 0.01 * day, l = Array.from({ length: K + 1 }, (_, i) => rise(from + (i / K) * day)), best = Math.max(...l); if (best < 1) { this.say('Qui il Sole non sorge in questo periodo: prova la luce uniforme'); return; }
+    const want = Math.min(9, best * 0.8); let i = 1; while (i < K && (l[i - 1] - want) * (l[i] - want) > 0) i++; let lo = from + ((i - 1) / K) * day, hi = lo + day / K; const up = l[i] > l[i - 1]; for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (rise(m) > want === up) hi = m; else lo = m; }
+    this.fly = null; this.full = false; this.setJd((lo + hi) / 2); this.slow(); this.compute(); this.follow3d(); this.say(`${up ? 'Mattina' : 'Sera'}: Sole a ${num(want)}° sull'orizzonte`);
+  }
   setFull(v: boolean) { this.full = v; this.emit(); }
   /** Dati della vista da vicino, per la scheda. */
-  get surface(): { place: string; height: string; detail: string; credit: string; note?: string; loading: boolean } | null {
+  get surface(): { place: string; height: string; soil: string | null; detail: string; credit: string; note?: string; loading: boolean } | null {
     const b = this.bodies.get(this.focus)!, s = SOURCES[b.id]; if (!s || !this.close) return null; if (!this.ground) this.anchor(); const g = this.ground, h = (this.dist / this.prefs.scale - b.radius), f = this.surfaces.get(b.id); if (!g) return null;
     const m = f?.finest ? Math.max(s.res, ((s.span / 2 ** f.finest) * RAD * b.radius * 1000) / s.px) : 0;
-    return { place: `${num(Math.abs(g.lat), 1)}° ${g.lat < 0 ? 'S' : 'N'}, ${num(Math.abs(g.lon), 1)}° ${g.lon < 0 ? 'O' : 'E'}`, height: km(Math.round(h)), detail: m ? (m >= 1000 ? `${num(m / 1000, 1)} km per punto` : `${num(Math.round(m / 10) * 10)} m per punto`) : 'mappa di base', credit: s.credit, note: s.note, loading: !!f?.loading };
+    return { place: `${num(Math.abs(g.lat), 1)}° ${g.lat < 0 ? 'S' : 'N'}, ${num(Math.abs(g.lon), 1)}° ${g.lon < 0 ? 'O' : 'E'}`, height: km(Math.round(h)), soil: this.relief?.id === b.id && this.relief.r.ready ? `${this.relief.r.at(g.lat, g.lon) < 0 ? '-' : '+'}${num(Math.abs(Math.round(this.relief.r.at(g.lat, g.lon) * 100) * 10))} m` : null, detail: m ? (m >= 1000 ? `${num(m / 1000, 1)} km per punto` : `${num(Math.round(m / 10) * 10)} m per punto`) : 'mappa di base', credit: s.credit, note: s.note, loading: !!f?.loading || (this.relief?.id === b.id && this.relief.r.loading) };
   }
   overview(au = 9) { this.go('sun', au * AU * Math.max(1, (0.9 * this.h) / this.free.w), { yaw: this.yaw, pitch: 0.62 }); }
   /** Inquadra un pianeta insieme alle sue lune principali. */
@@ -713,7 +751,7 @@ export class Space {
   private rotate(dx: number, dy: number) {
     const o = this.bodies.get(this.focus)!;
     if (SOURCES[o.id]) { // vicino al suolo il trascinamento segue il terreno
-      const h = this.dist / (o.radius * this.prefs.scale) - 1, k = Math.min(1, ((1 + 0.6 * clamp01(h / 3)) * h) / this.pxk / 0.0055), c = Math.cos(this.roll), s = Math.sin(this.roll), x = dx * c + dy * s, y = dy * c - dx * s; dy = y * k; dx = (x * k) / (h < NEAR - 1 ? Math.max(0.12, Math.cos(this.pitch)) : 1);
+      const h = this.dist / (o.radius * this.prefs.scale) - 1, k = Math.min(1, ((1 + 0.6 * clamp01(h / 3)) * h) / this.pxk / 0.0055), c = Math.cos(this.roll), s = Math.sin(this.roll), x = dx * c + dy * s, y = (dy * c - dx * s) / Math.max(0.35, Math.cos(this.slant)); dy = y * k; dx = (x * k) / (h < NEAR - 1 ? Math.max(0.12, Math.cos(this.pitch)) : 1);
     }
     this.yaw -= dx; this.pitch = Math.max(-1.55, Math.min(1.55, this.pitch + dy)); this.anchor();
   }
@@ -723,15 +761,19 @@ export class Space {
   // ---------- mouse e dito ----------
   private pointers = new Map<number, { x: number; y: number }>(); private down = { x: 0, y: 0, moved: false, at: 0 }; private pinch = 0; private moveAt = 0; private offs: (() => void)[] = [];
   private unbind() { this.offs.forEach((f) => f()); }
+  private tilting = false; private two = { y: 0, a: 0 };
   private bindInput() {
+    const pose = () => { const [a, b] = [...this.pointers.values()]; return { y: (a.y + b.y) / 2, a: Math.atan2(b.y - a.y, b.x - a.x) / RAD }; };
     const c = this.canvas, on = <K extends keyof HTMLElementEventMap>(n: K, f: (e: HTMLElementEventMap[K]) => void) => { c.addEventListener(n, f, { passive: false }); this.offs.push(() => c.removeEventListener(n, f)); };
     const gap = () => { const [a, b] = [...this.pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-    on('pointerdown', (e) => { try { c.setPointerCapture(e.pointerId); } catch { /* puntatore gia' rilasciato */ } this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.spinV = { x: 0, y: 0 }; if (this.pointers.size === 1) this.down = { x: e.clientX, y: e.clientY, moved: false, at: performance.now() }; else { this.down.moved = true; this.pinch = gap(); } });
+    on('contextmenu', (e) => e.preventDefault());
+    on('pointerdown', (e) => { this.tilting = e.button === 2 || (e.button === 0 && (e.ctrlKey || e.shiftKey)); try { c.setPointerCapture(e.pointerId); } catch { /* puntatore gia' rilasciato */ } this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.spinV = { x: 0, y: 0 }; if (this.pointers.size === 1) this.down = { x: e.clientX, y: e.clientY, moved: false, at: performance.now() }; else { this.down.moved = true; this.pinch = gap(); this.two = pose(); } });
     on('pointermove', (e) => {
       const p = this.pointers.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') this.pointer = { x: e.clientX, y: e.clientY }; return; }
       const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > 6) this.down.moved = true;
+      if (this.pointers.size === 1 && this.tilting && this.close) { this.turn(-dx * 0.35); this.setTilt(this.tilt - dy * 0.3); return; }
       if (this.pointers.size === 1 && this.down.moved) { const now = performance.now(), dt = Math.max(8, now - this.moveAt) / 1000; this.moveAt = now; this.nudge(dx * 0.0055, dy * 0.0055); this.spinV = { x: (dx * 0.0055) / dt * 0.5, y: (dy * 0.0055) / dt * 0.5 }; }
-      else if (this.pointers.size === 2) { const g = gap(); if (this.pinch > 0 && g > 0) this.zoom(this.pinch / g); this.pinch = g; }
+      else if (this.pointers.size === 2) { const g = gap(); if (this.pinch > 0 && g > 0) this.zoom(this.pinch / g); this.pinch = g; if (this.close) { const q = pose(); this.setTilt(this.tilt - (q.y - this.two.y) * 0.3); this.turn(-((((q.a - this.two.a) % 360) + 540) % 360 - 180)); this.two = q; } }
     });
     const end = (e: PointerEvent) => { if (!this.pointers.delete(e.pointerId)) return; if (performance.now() - this.moveAt > 60) this.spinV = { x: 0, y: 0 }; if (e.type === 'pointerup' && !this.down.moved && !this.pointers.size) { 
       // con il dito: prima cio' che e' proprio sotto, poi quello che sta nei dintorni
