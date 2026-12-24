@@ -13,9 +13,16 @@ export function Help({ onClose }: { onClose: () => void }) {
           <li>Tocca un corpo o il suo nome per raggiungerlo. «Con le lune» inquadra il pianeta con le lune principali.</li>
           <li>Passa il mouse su una traiettoria per leggere chi ci passa, quando, a che distanza e a che velocità. Un clic, o un tocco, fissa il riquadro: da lì puoi raggiungere il corpo o portare il tempo a quella data.</li>
         </ul>
+        <h3>Vedere le superfici da vicino</h3>
+        <ul>
+          <li>Nove corpi hanno mappe ad alta risoluzione: Luna, Marte, Terra, Mercurio, Cerere, Vesta, Europa, Encelado e Plutone. Avvicinati con la rotella, premi «Superficie» nella scheda oppure scegli un luogo dall'elenco.</li>
+          <li>Il dettaglio si scarica dai server NASA e USGS mentre guardi, quindi serve internet. Senza rete resta la mappa di base.</li>
+          <li>Da vicino la vista segue il suolo e mette il nord in alto. Se la zona è al buio, «Luce uniforme» la rischiara.</li>
+          <li>Sono fotografie stese su una sfera: i rilievi non sporgono e le loro ombre sono quelle del momento dello scatto.</li>
+        </ul>
         <h3>Trovare qualcosa</h3>
         <ul>
-          <li>«Cerca», o il tasto <kbd>/</kbd>, trova insieme corpi ed eventi. Puoi scrivere più parole: «voyager nettuno», «eclissi 2027», «geminidi». <kbd>Invio</kbd> apre il primo risultato.</li>
+          <li>«Cerca», o il tasto <kbd>/</kbd>, trova insieme corpi, luoghi ed eventi. Puoi scrivere più parole: «voyager nettuno», «eclissi 2027», «geminidi». <kbd>Invio</kbd> apre il primo risultato.</li>
           <li>In Corpi ed Eventi tocca una voce per aprirla: quella precedente si chiude da sola.</li>
         </ul>
         <h3>Le viste</h3>

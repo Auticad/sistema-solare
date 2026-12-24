@@ -11,6 +11,8 @@ import { Panel, matches, plain, type Row } from './ui/Menu';
 import { eventSections } from './ui/eventList';
 import { Help } from './ui/Help';
 import { ShowersPanel, showerFromAbove } from './ui/Showers';
+import { PLACED, places } from './data/luoghi';
+import { SOURCES } from './engine/tiles';
 import { Tip } from './ui/Tip';
 import { Sky } from './ui/Sky';
 
@@ -52,6 +54,7 @@ function Controls({ space }: { space: Space }) {
   const hits = useMemo(() => {
     if (!words.length) return []; const s = words.join(' '), l: { r: Row; at: number }[] = [], close = (go: () => void) => () => { go(); if (!wide) setLeft(null); };
     for (const b of space.bodies.values()) { const n = plain(b.name), type = b.moon ? `luna di ${space.bodies.get(b.moon.planet)!.name}` : b.kind; if (words.length > 1 ? matches(words, `${b.name} ${type}`) : n.includes(s)) l.push({ at: n === s ? 0 : n.startsWith(s) ? 1 : n.includes(` ${s}`) || n.includes(`/${s}`) ? 3 : 5, r: { key: b.id, title: b.name, detail: type, go: close(() => space.go(b.id)) } }); }
+    for (const id of PLACED) { const host = space.bodies.get(id)!; for (const p of places(id)) { const n = plain(p.name); if (words.length > 1 ? matches(words, `${p.name} ${host.name} ${p.kind}`) : n.includes(s)) l.push({ at: n === s ? 1 : n.startsWith(s) ? 2 : n.includes(` ${s}`) ? 4 : 6, r: { key: `@${id}${p.name}`, title: p.name, detail: `${p.kind}, ${host.name}`, go: close(() => space.visit(id, p)) } }); } }
     for (const x of sections) for (const r of [...x.rows, ...(x.more?.rows ?? [])]) if (matches(words, `${x.title} ${r.title}`)) l.push({ at: !r.go ? 6 : plain(r.title).startsWith(s) || plain(x.title).startsWith(s) ? 2 : 4, r: { ...r, key: x.id + r.key, title: r.title, detail: `${x.title}: ${r.detail}`, go: r.go && close(r.go) } });
     return l.sort((a, b) => a.at - b.at);
   }, [words, sections, space]); // eslint-disable-line
@@ -130,6 +133,16 @@ function Controls({ space }: { space: Space }) {
             {info.b.ast && <button className="btn" onClick={() => space.go(info.b.id, Math.max(5, info.b.ast!.a * 3.2) * 149597870)}>Vedi l'orbita</button>}
             {info.b.comet && <button className="btn" onClick={() => space.go(info.b.id, 9 * 149597870)}>Vedi la traiettoria</button>}
           </div>
+          {SOURCES[info.b.id] && <div className="ground">
+            <div className="group">
+              <button className="btn" onClick={() => space.descend()}>Superficie</button>
+              <select aria-label="Vai a un luogo della superficie" value="" onChange={(e) => { const p = places(info.b.id)[+e.target.value]; if (p) space.visit(info.b.id, p); }}><option value="">Vai a un luogo</option>{places(info.b.id).map((p, i) => ({ p, i })).filter((x) => x.p.top).sort((a, b) => a.p.name.localeCompare(b.p.name, 'it', { numeric: true })).map(({ p, i }) => <option key={i} value={i}>{p.name}, {p.kind}</option>)}</select>
+            </div>
+            {space.surface && <>
+              <label className="check"><input type="checkbox" checked={space.full} onChange={(e) => space.setFull(e.target.checked)} />Luce uniforme</label>
+              <p className="small" data-surface>Sotto di te: {space.surface.place}. Quota {space.surface.height}. {space.surface.loading ? 'Scarico il dettaglio.' : `Dettaglio: ${space.surface.detail}.`} Mappa: {space.surface.credit}.{(wide || data) && space.surface.note ? ` ${space.surface.note}` : ''}</p>
+            </>}
+          </div>}
           {!!info.b.probe?.encounters.length && <div className="group meets" role="group" aria-label="Rivivi un incontro"><span>Rivivi l'incontro con</span>{info.b.probe.encounters.map((e, k) => <button key={e.jd} className="btn" onClick={() => space.meet(info.b.id, k)}>{space.bodies.get(e.host)!.name}</button>)}</div>}
         </section>}
       </div>

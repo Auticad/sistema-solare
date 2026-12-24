@@ -23,7 +23,7 @@ export function Panel({ label, q, setQ, seek, results, total, open, onClose, chi
   return (
     <nav className={`panel bodies${!active && open ? ' opened' : ''}`} aria-label={label}>
       <form className="find" role="search" onSubmit={(e) => { e.preventDefault(); const r = results.find((x) => x.go); if (active && r) { r.go!(); box.current?.blur(); } }}>
-        <input ref={box} type="search" enterKeyHint="search" autoComplete="off" placeholder="Cerca corpi ed eventi" aria-label="Cerca corpi ed eventi" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { if (q) { e.preventDefault(); setQ(''); } else box.current?.blur(); } }} />
+        <input ref={box} type="search" enterKeyHint="search" autoComplete="off" placeholder="Cerca corpi, luoghi, eventi" aria-label="Cerca corpi, luoghi, eventi" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { if (q) { e.preventDefault(); setQ(''); } else box.current?.blur(); } }} />
         <button type="button" className="x" aria-label="Chiudi menu" onClick={onClose}>×</button>
       </form>
       {active ? <div className="scroll found" aria-label="Risultati"><Rows rows={results} />{!total && <p className="none">Nessun risultato per «{q.trim()}».</p>}{total > results.length && <p className="small">Primi {results.length} risultati su {total}: aggiungi una parola per restringere.</p>}</div> : children}

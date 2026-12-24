@@ -38,3 +38,12 @@ Redistribution and use in source and binary forms, with or without modification,
 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.```
+
+## Superfici da vicino (scaricate durante l'uso, non incluse nel progetto)
+
+- Luna: LRO WAC Global Mosaic, 303 punti per grado, NASA/GSFC/Arizona State University, da NASA Moon Trek.
+- Marte: Viking MDIM 2.1 a colori, 232 m, NASA/JPL/USGS, da NASA Mars Trek.
+- Terra: Blue Marble con rilievo e batimetria, 500 m. We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
+- Mercurio (MESSENGER), Cerere e Vesta (Dawn), Europa (Voyager e Galileo), Encelado (Cassini), Plutone (New Horizons): mosaici NASA/USGS Astrogeology Science Center, dal servizio WMS di USGS.
+- Nomi e posizioni dei luoghi: Gazetteer of Planetary Nomenclature, IAU e USGS Astrogeology Science Center, letto il 24 dicembre 2026.
+- La mappa di base di Plutone (Stellarium, CC BY 4.0) è stata spostata di 2,8 gradi in longitudine per farla coincidere con il mosaico di New Horizons.

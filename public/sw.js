@@ -1,10 +1,10 @@
 /* Service worker di Sistema solare: l'app funziona offline dopo il primo caricamento.
    - pagina (navigazione): prima la rete, in mancanza la copia salvata;
    - file statici dello stesso sito: prima la copia salvata, aggiornata in secondo piano;
-   - richieste di altri siti (CelesTrak): non intercettate.
+   - richieste di altri siti (CelesTrak, riquadri delle superfici): non intercettate.
    ignoreVary: la copia salvata vale anche se il server dichiara "Vary" (succede con vite preview). */
 // Il numero va aumentato a ogni nuova pubblicazione.
-const CACHE = 'sistema-solare-v5';
+const CACHE = 'sistema-solare-v6';
 const SHELL = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 // precache.json e' scritto dalla build ed elenca tutti i file generati e le texture.

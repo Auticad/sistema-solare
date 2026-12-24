@@ -14,7 +14,7 @@ npm install
 npm run dev        # sviluppo, http://localhost:5176
 npm run build      # build di produzione in dist/
 npm run preview    # prova della build, http://localhost:4176
-npm test           # 191 test, in gran parte confronti con JPL Horizons
+npm test           # 195 test, in gran parte confronti con JPL Horizons
 npm run dati       # riscarica comete, passaggi di asteroidi e satelliti
 ```
 
@@ -43,6 +43,10 @@ Su Windows basta un doppio clic su `Sistema-Solare.bat`.
 ![La Terra attraversa lo sciame delle Geminidi](docs/img/geminidi.jpg)
 
 ![La ISS in scala reale](docs/img/iss.jpg)
+
+## Superfici da vicino
+
+Luna, Marte, Terra, Mercurio, Cerere, Vesta, Europa, Encelado e Plutone hanno mappe ad alta risoluzione, da 60 a 500 metri per punto. Si scaricano a riquadri mentre ti avvicini, da NASA Solar System Treks, NASA GIBS e USGS Astrogeology: serve internet, altrimenti resta la mappa di base. I nomi dei luoghi vengono dal Gazetteer of Planetary Nomenclature (IAU/USGS).
 
 ## Proporzioni
 

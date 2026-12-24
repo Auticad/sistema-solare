@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { SOURCES, choose, onBody } from '../engine/tiles';
+import { places, type Spot } from '../data/luoghi';
+import { Surface } from './surface';
 import starsRaw from '../data/stelle.json';
 import { ASTEROIDS, APPROACHES, Cloud, DWARFS, asteroidConic, asteroidPosition, classOf, flyby, guessDiameter, type Asteroid } from '../engine/asteroids';
 import { COMETS, cometDays, cometMagnitude, cometPoint, cometPosition, reach, universal, type Comet } from '../engine/comets';
@@ -23,6 +26,7 @@ const RINGS: Partial<Record<PlanetId, [number, number][]>> = { // raggio in km, 
   neptune: [[41900, 0.08], [53200, 0.16], [62932, 0.24]]
 };
 const SATURN_RING: [number, number] = [68300, 140750];
+const NEAR = 2.2; /** in raggi: sotto questa distanza la vista segue il suolo */
 const FOV = 45, MAXN = 2 + PLANETS.length + MOONS.length + COMETS.length + ASTEROIDS.length + PROBES.length + 400;
 /** Tratto di traiettoria disegnato per ogni cometa, in giorni prima e dopo la data. */
 const ARC = 240;
@@ -50,7 +54,7 @@ const light = (v: number) => { const s = v / 299792.458; return s > 5400 ? `${nu
 /** Da indice lungo una linea fatta con trail() al parametro u, da -1 a 1. */
 const along = (first: number, N: number) => (s: number) => { const v = ((first + s) / N) * 2 - 1; return v * Math.abs(v); };
 
-interface Fly { t: number; ta: number; tb: number; d0: number; dm: number; d1: number; pan: Vec3; yaw0: number; yaw1: number; pitch0: number; pitch1: number }
+interface Fly { t: number; ta: number; tb: number; d0: number; dm: number; d1: number; pan: Vec3; yaw0: number; yaw1: number; pitch0: number; pitch1: number; spot?: { lat: number; lon: number } }
 
 export class Space {
   jd = toJd(Date.now()); playing = true; reverse = false; speed = 5; focus = 'sun'; prefs: Prefs;
@@ -73,6 +77,7 @@ export class Space {
   private glow!: THREE.Sprite; private stars!: THREE.Points; private geos: THREE.BufferGeometry[] = []; private lumps: THREE.BufferGeometry[] = []; private axisGeo!: THREE.BufferGeometry;
   private labels = new Map<string, HTMLButtonElement>(); private subs = new Set<() => void>(); private version = 0; private lastTick = 0; private backSpeed: number | null = null;
 
+  /** Punto del suolo sotto la camera, quando la vista e' agganciata alla superficie. */ private ground: { id: string; lat: number; lon: number } | null = null; private roll = 0; private surfaces = new Map<string, Surface>(); private spotTags = new Map<string, HTMLButtonElement>(); /** luce uniforme sulla superficie vista da vicino */ full = false;
   private hoverLine!: THREE.LineSegments; private pointer: { x: number; y: number } | null = null; /** corpo di cui il mouse indica il nome */ private named: string | null = null; private hit: Hit | null = null; private lookAt = 0; private lookX = NaN; private tipSubs = new Set<() => void>(); private tipVersion = 0; private tipAt = 0; private first = 0; private big: { rel: Vec3; d: number; r: number; id: string }[] = [];
   /** Riquadro con i dati del punto: la scena ne aggiorna la posizione a ogni fotogramma. */ tipBox: HTMLElement | null = null;
 
@@ -90,7 +95,7 @@ export class Space {
   subscribeTip = (f: () => void) => { this.tipSubs.add(f); return () => { this.tipSubs.delete(f); }; };
   getTipVersion = () => this.tipVersion;
   private emitTip() { this.tipVersion++; this.tipAt = performance.now(); for (const f of this.tipSubs) f(); }
-  dispose() { this.dead = true; cancelAnimationFrame(this.raf); this.renderer.dispose(); this.labelBox.replaceChildren(); this.unbind(); }
+  dispose() { this.dead = true; for (const s of this.surfaces.values()) s.dispose(); cancelAnimationFrame(this.raf); this.renderer.dispose(); this.labelBox.replaceChildren(); this.unbind(); }
 
   // ---------- catalogo ----------
   private buildBodies() {
@@ -225,21 +230,34 @@ export class Space {
   private step(dt: number) {
     const e = 1 - Math.exp(-dt * 7); this.cx += (this.free.x - this.cx) * e; this.cy += (this.free.y - this.cy) * e;
     if (this.playing) { const j = this.jd + (this.rate() * dt) / 86400; this.jd = clampJd(j); if (j !== this.jd) { this.playing = false; this.say(`Le orbite dei pianeti sono valide dal ${new Date(Date.UTC(1800, 0, 1)).getUTCFullYear()} al 2050`); } }
-    this.compute();
-    if (this.fly) { this.fly.t += dt; if (this.fly.t >= this.fly.ta + this.fly.tb) { this.dist = this.fly.d1; this.yaw = this.fly.yaw1; this.pitch = this.fly.pitch1; this.fly = null; this.emit(); } }
+    this.compute(); if (this.ground && !this.fly) this.follow3d();
+    if (this.fly) { this.fly.t += dt; if (this.fly.t >= this.fly.ta + this.fly.tb) { this.dist = this.fly.d1; this.yaw = this.fly.yaw1; this.pitch = this.fly.pitch1; const o = this.fly.spot; this.fly = null; this.anchor(); if (o && this.ground) { this.ground = { id: this.focus, ...o }; this.follow3d(); } this.emit(); } }
     else if (!this.pointers.size && (Math.abs(this.spinV.x) > 1e-4 || Math.abs(this.spinV.y) > 1e-4)) { this.rotate(this.spinV.x * dt, this.spinV.y * dt); const k = Math.exp(-dt * 5); this.spinV.x *= k; this.spinV.y *= k; }
   }
+  /** Direzione dal centro del corpo scelto a un punto del suo suolo. */
+  private toward(b: Body, lat: number, lon: number): Vec3 { const a = this.axesOf(b, tdb(this.jd)), v = onBody(lat, lon); return add(add(mul(a.x, v[0]), mul(a.y, v[1])), mul(a.z, v[2])); }
+  private get camDir(): Vec3 { const c = Math.cos(this.pitch); return [c * Math.cos(this.yaw), c * Math.sin(this.yaw), Math.sin(this.pitch)]; }
+  /** Vista da vicino di un corpo con la superficie dettagliata. */
+  get close() { const b = this.bodies.get(this.focus)!; return !!SOURCES[b.id] && this.dist < NEAR * b.radius * this.prefs.scale; }
+  /** Segna il punto del suolo sotto la camera, cosi' il corpo non scorre via mentre ruota. */
+  private anchor() { if (!this.close) { this.ground = null; return; } const b = this.bodies.get(this.focus)!, a = this.axesOf(b, tdb(this.jd)), d = this.camDir; this.ground = { id: b.id, lat: Math.asin(Math.max(-1, Math.min(1, dot(d, a.z)))) / RAD, lon: Math.atan2(dot(d, a.y), dot(d, a.x)) / RAD }; }
+  private follow3d() { const g = this.ground!, b = this.bodies.get(this.focus)!; if (g.id !== b.id || !this.close) { this.ground = null; return; } this.aim(this.toward(b, g.lat, g.lon)); }
+  private aim(d: Vec3) { this.pitch = Math.asin(Math.max(-1, Math.min(1, d[2]))); this.yaw += ((Math.atan2(d[1], d[0]) - this.yaw + Math.PI * 3) % TAU + TAU) % TAU - Math.PI; }
   private place() {
     const f = this.bodies.get(this.focus)!; let c = this.posOf(f); if (!c) c = this.planetPos.get('earth')!;
     if (this.fly) {
-      const y = this.fly, a = y.ta ? smooth(clamp01(y.t / y.ta)) : 1, b = smooth(clamp01((y.t - y.ta) / y.tb)), all = smooth(clamp01(y.t / (y.ta + y.tb)));
+      const y = this.fly; if (y.spot) { const d = this.toward(f, y.spot.lat, y.spot.lon); y.pitch1 = Math.asin(Math.max(-1, Math.min(1, d[2]))); y.yaw1 = y.yaw0 + ((Math.atan2(d[1], d[0]) - y.yaw0 + Math.PI * 3) % TAU + TAU) % TAU - Math.PI; }
+      const a = y.ta ? smooth(clamp01(y.t / y.ta)) : 1, b = smooth(clamp01((y.t - y.ta) / y.tb)), all = smooth(clamp01(y.t / (y.ta + y.tb)));
       this.dist = y.t < y.ta ? y.d0 * (y.dm / y.d0) ** a : y.dm * (y.d1 / y.dm) ** b;
       const frac = y.t < y.ta ? 1 : y.dm / y.d1 > 1.5 ? (this.dist - y.d1) / (y.dm - y.d1) : 1 - b;
       c = add(c, mul(y.pan, frac)); this.yaw = y.yaw0 + (y.yaw1 - y.yaw0) * all; this.pitch = y.pitch0 + (y.pitch1 - y.pitch0) * all;
     }
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), d: Vec3 = [cp * cy, cp * sy, sp];
-    this.cam = add(c, mul(d, this.dist)); this.fwd = mul(d, -1); this.right = [-sy, cy, 0]; this.up = cross(this.right, this.fwd);
-    this.camera.position.set(0, 0, 0); this.camera.setViewOffset(this.w, this.h, (0.5 - this.cx) * this.w, (0.5 - this.cy) * this.h, this.w, this.h); this.camera.lookAt(...T3(this.fwd)); this.camera.updateMatrixWorld(); this.pxk = this.h / 2 / Math.tan((FOV / 2) * RAD);
+    this.cam = add(c, mul(d, this.dist)); this.fwd = mul(d, -1); this.right = [-sy, cy, 0]; this.up = cross(this.right, this.fwd); this.roll = 0;
+    if (SOURCES[f.id]) { // avvicinandosi al suolo il nord del corpo si porta in alto
+      const w = smooth(clamp01((NEAR - this.dist / (f.radius * this.prefs.scale)) / 0.8)); if (w > 0) { const z = this.axesOf(f, tdb(this.jd)).z; this.roll = w * Math.atan2(-dot(z, this.right), dot(z, this.up)); const c = Math.cos(this.roll), s = Math.sin(this.roll), R = this.right, U = this.up; this.right = add(mul(R, c), mul(U, s)); this.up = add(mul(U, c), mul(R, -s)); }
+    }
+    this.camera.up.set(...T3(this.up)); this.camera.position.set(0, 0, 0); this.camera.setViewOffset(this.w, this.h, (0.5 - this.cx) * this.w, (0.5 - this.cy) * this.h, this.w, this.h); this.camera.lookAt(...T3(this.fwd)); this.camera.updateMatrixWorld(); this.pxk = this.h / 2 / Math.tan((FOV / 2) * RAD);
   }
   private project(rel: Vec3) { const z = dot(rel, this.fwd), k = this.pxk / Math.max(z, 1e-9); return { z, x: this.w * this.cx + dot(rel, this.right) * k, y: this.h * this.cy - dot(rel, this.up) * k }; }
   private viewDir(v: Vec3) { return new THREE.Vector3(...T3(v)).transformDirection(this.camera.matrixWorldInverse); }
@@ -355,11 +373,15 @@ export class Space {
   /** Con le dimensioni ingrandite le lune piu' lontane finirebbero fra le orbite dei pianeti: non si mostrano. */
   private fits(m: Moon) { return m.a * this.prefs.scale < 0.12 * planetConic(PLANETS.find((p) => p.id === m.planet)!, this.jd).a; }
 
+  /** Assi solidali al corpo: x verso il meridiano zero, z verso il polo nord. */
+  private axesOf(b: Body, t: number): { x: Vec3; y: Vec3; z: Vec3 } {
+    const m = this.meshFor(b), spin: Spin | undefined = b.kind === 'sole' ? SUN.spin : b.planet?.spin;
+    if (spin) { if (!this.blurred(360 / Math.abs(spin.dw)) || Number.isNaN(m.spinT)) m.spinT = t; return bodyAxes(spin, t, m.spinT); }
+    if (b.ast) { const w = b.ast.rotation ? ((((t - J2000) * 24) / b.ast.rotation) % 1) * TAU : 0; return { x: [Math.cos(w), Math.sin(w), 0], y: [-Math.sin(w), Math.cos(w), 0], z: [0, 0, 1] }; }
+    const o = this.offset(b)!, x = unit(mul(o, -1)), q = b.moon!.id === 301 ? null : moonAxes(b.moon!, t), z = q ? cross(q.P, q.Q) : eqToEcl(fromRaDec(269.9949, 66.5392)), y = unit(cross(z, x)); return { x, y, z: cross(x, y) };
+  }
   private showBody(b: Body, rel: Vec3, t: number) {
-    const m = this.meshFor(b), k = this.prefs.scale, spin: Spin | undefined = b.kind === 'sole' ? SUN.spin : b.planet?.spin; let ax: { x: Vec3; y: Vec3; z: Vec3 }, r = b.radius, rp = b.planet?.polar ?? r;
-    if (spin) { if (!this.blurred(360 / Math.abs(spin.dw)) || Number.isNaN(m.spinT)) m.spinT = t; ax = bodyAxes(spin, t, m.spinT); }
-    else if (b.ast) { const w = b.ast.rotation ? ((((t - J2000) * 24) / b.ast.rotation) % 1) * TAU : 0; ax = { x: [Math.cos(w), Math.sin(w), 0], y: [-Math.sin(w), Math.cos(w), 0], z: [0, 0, 1] }; if (b.ast.des === '4') rp = r * 0.8; }
-    else { const o = this.offset(b)!, x = unit(mul(o, -1)), q = b.moon!.id === 301 ? null : moonAxes(b.moon!, t); let z = q ? cross(q.P, q.Q) : bodyAxes(PLANETS[2].spin, t).z; if (!q) z = eqToEcl(fromRaDec(269.9949, 66.5392)); const y = unit(cross(z, x)); ax = { x, y, z: cross(x, y) }; }
+    const m = this.meshFor(b), k = this.prefs.scale, spin: Spin | undefined = b.kind === 'sole' ? SUN.spin : b.planet?.spin; const ax = this.axesOf(b, t), r = b.radius; let rp = b.planet?.polar ?? r; if (b.ast?.des === '4') rp = r * 0.8;
     const X = new THREE.Vector3(...T3(ax.x)), Y = new THREE.Vector3(...T3(ax.z)), Z = new THREE.Vector3(...T3(mul(ax.y, -1))), at = new THREE.Vector3(...T3(rel)), set = (o: THREE.Object3D, sx: number, sy: number) => { o.matrix.makeBasis(X, Y, Z).scale(new THREE.Vector3(sx, sy, sx)).setPosition(at); o.matrixWorldNeedsUpdate = true; o.visible = true; };
     if (!spin && b.radius < 150) rp = r; set(m.mesh, r * k, rp * k); set(m.axis, r * k, rp * k); m.axis.visible = this.prefs.axes;
     const sun = this.viewDir(unit(mul(add(this.cam, rel), -1))), center = at.clone().applyMatrix4(this.camera.matrixWorldInverse), north = this.viewDir(ax.z);
@@ -367,6 +389,16 @@ export class Space {
     if (b.ast?.des === '136108') m.mesh.matrix.multiply(new THREE.Matrix4().makeScale(1.48, 0.66, 1.09)); // Haumea e' un ellissoide allungato
     if (b.kind !== 'sole') this.shade(m.mesh.material as THREE.ShaderMaterial, b, rel);
     feed(m.mesh); for (const o of m.extra) { const ball = (o as THREE.Mesh).geometry === this.geos[1]; if (ball) set(o, r * k * 1.025, rp * k * 1.025); else set(o, k, k); feed(o); }
+    if (SOURCES[b.id]) this.showSurface(b, rel, ax, m.mesh);
+  }
+  /** Riquadri ad alta risoluzione: si scaricano solo per il corpo scelto, quando la mappa di base non basta piu'. */
+  private showSurface(b: Body, rel: Vec3, ax: { x: Vec3; y: Vec3; z: Vec3 }, mesh: THREE.Mesh) {
+    const own = b.id === this.focus, d = len(rel), r = b.radius * this.prefs.scale, u = (mesh.material as THREE.ShaderMaterial).uniforms, h = d / r - 1; u.full.value = own && this.full ? 1 : 0; u.cloudK.value = own ? smooth(clamp01((h - 0.25) / 0.6)) : 1;
+    let s = this.surfaces.get(b.id); if (!own || (r * this.pxk) / d < 300) { s?.hide(); return; }
+    if (!s) { for (const [k, o] of this.surfaces) { o.dispose(); this.surfaces.delete(k); } s = new Surface(b.id, SOURCES[b.id], this.scene, mesh.material as THREE.ShaderMaterial, () => this.say(navigator.onLine === false ? 'Senza rete: il dettaglio della superficie non si può scaricare' : 'Il dettaglio della superficie non arriva: riprovo fra poco')); this.surfaces.set(b.id, s); }
+    const local = (v: Vec3): Vec3 => [dot(v, ax.x), dot(v, ax.y), dot(v, ax.z)], squash = mesh.matrix.elements, rp = Math.hypot(squash[4], squash[5], squash[6]) / r, cam = local(mul(rel, -1 / r)); cam[2] /= rp;
+    const x = Math.max(this.cx, 1 - this.cx) * this.w, y = Math.max(this.cy, 1 - this.cy) * this.h, now = performance.now();
+    s.update(choose(SOURCES[b.id], cam, local(this.fwd), Math.atan(Math.hypot(x, y) / this.pxk) + 0.04, this.pxk), mesh.matrix, now);
   }
   private showCraft(b: Body, rel: Vec3, used: Set<string>) {
     let g = this.crafts.get(b.id); if (!g) { g = craftFor(b.id); g.matrixAutoUpdate = false; g.frustumCulled = false; this.scene.add(g); this.crafts.set(b.id, g); }
@@ -575,8 +607,31 @@ export class Space {
       if (!el) { el = document.createElement('button'); el.type = 'button'; el.tabIndex = -1; el.className = `tag ${m.b.kind}`; el.textContent = m.b.name; el.onclick = () => this.go(m.b.id); const id = m.b.id; el.onpointerenter = (e) => { if (e.pointerType === 'mouse') this.named = id; }; el.onpointerleave = () => { if (this.named === id) this.named = null; }; this.labelBox.append(el); this.labels.set(m.b.id, el); }
       el.classList.toggle('on', m.b.id === this.focus); el.style.transform = `translate(${x}px,${y}px)`; el.hidden = false; seen.add(m.b.id);
     }
+    this.drawSpots(boxes);
     for (const [id, el] of this.labels) if (!seen.has(id)) { if (this.labels.size > 160) { el.remove(); this.labels.delete(id); } else el.hidden = true; }
   }
+
+  /** Nomi dei luoghi: solo quelli di misura leggibile alla quota attuale. */
+  private drawSpots(boxes: [number, number, number, number, string][]) {
+    const b = this.bodies.get(this.focus)!, at = this.posOf(b), seen = new Set<string>();
+    if (this.prefs.names && at && SOURCES[b.id] && this.close) {
+      const rel = sub(at, this.cam), ax = this.axesOf(b, tdb(this.jd)), r = b.radius * this.prefs.scale, rp = (this.meshes.get(b.id)?.mesh.matrix.elements ?? null), q = rp ? Math.hypot(rp[4], rp[5], rp[6]) / r : 1, D = len(rel), list: { p: Spot; i: number; x: number; y: number; px: number }[] = [], view = Math.min(this.free.w, this.free.h);
+      places(b.id).forEach((p, i) => {
+        const v = onBody(p.lat, p.lon), n = add(add(mul(ax.x, v[0]), mul(ax.y, v[1])), mul(ax.z, v[2])), e = add(rel, add(add(mul(ax.x, v[0] * r), mul(ax.y, v[1] * r)), mul(ax.z, v[2] * r * q))), d = len(e);
+        if (-dot(n, e) / d < 0.16) return; const px = ((p.size * this.prefs.scale) * this.pxk) / d, s = this.project(e); if (s.z <= 0 || (!p.top && px < 34) || (p.top && p.size && px < 9) || px > view * 1.5) return; if (!p.size && D > r * 1.35) return;
+        list.push({ p, i, x: s.x, y: s.y, px });
+      });
+      list.sort((a, c) => +c.p.top - +a.p.top || c.px - a.px);
+      for (const m of list) {
+        if (seen.size >= 26) break; const wide = m.p.name.length * 7 + 10, x = Math.round(m.x - wide / 2), y = Math.round(m.p.size && m.px < 90 ? m.y + m.px / 2 + 2 : m.y - 9); if (x < this.left || x + wide > this.left + this.free.w || y < this.free.y * this.h - this.free.h / 2 || y > this.free.y * this.h + this.free.h / 2 - 18) continue;
+        if (boxes.some((c) => x < c[0] + c[2] && x + wide > c[0] && y < c[1] + c[3] && y + 18 > c[1])) continue; const id = `@${b.id}@${m.i}`; boxes.push([x, y, wide, 18, id]);
+        let el = this.spotTags.get(id); if (!el) { el = document.createElement('button'); el.type = 'button'; el.tabIndex = -1; el.className = 'tag luogo'; el.textContent = m.p.name; el.onclick = () => this.visitTag(id); this.labelBox.append(el); this.spotTags.set(id, el); }
+        el.style.width = `${wide}px`; el.style.transform = `translate(${x}px,${y}px)`; el.hidden = false; seen.add(id);
+      }
+    }
+    for (const [id, el] of this.spotTags) if (!seen.has(id)) { if (!id.startsWith(`@${b.id}@`)) { el.remove(); this.spotTags.delete(id); } else el.hidden = true; }
+  }
+  private visitTag(id: string) { const [, body, i] = id.split('@'); this.visit(body, places(body)[+i]); }
 
   // ---------- comandi ----------
   resize(w: number, h: number) { this.w = Math.max(1, w); this.h = Math.max(1, h); const r = Math.min(2, devicePixelRatio || 1); this.renderer.setPixelRatio(r); this.renderer.setSize(this.w, this.h, false); this.camera.aspect = this.w / this.h; this.camera.updateProjectionMatrix(); for (const o of [this.dots, this.cloudDots, this.streamDots]) (o.material as THREE.ShaderMaterial).uniforms.dpr.value = r; (this.stars.material as THREE.ShaderMaterial).uniforms.dpr.value = r; }
@@ -585,11 +640,13 @@ export class Space {
   /** Quanto allontanarsi perche' cio' che entra nell'altezza intera entri nella zona libera. */
   private get narrow() { return Math.max(1, (0.86 * this.h) / Math.min(this.free.w, this.free.h)); }
   private say(s: string) { this.notice = s; this.emit(); }
-  private limits(): [number, number] { const b = this.bodies.get(this.focus)!; return [b.comet ? 3e4 : b.sat || b.probe ? b.radius * this.prefs.scale * 1.6 : b.radius * this.prefs.scale * 1.25, 700 * AU]; }
+  /** Quota minima: un punto della mappa occupa circa un punto e mezzo dello schermo. */
+  private floor(b: Body) { return Math.max(0.02 * b.radius, ((SOURCES[b.id].res / 1000) * this.pxk) / 1.5) * this.prefs.scale; }
+  private limits(): [number, number] { const b = this.bodies.get(this.focus)!; const s = SOURCES[b.id]; if (s) return [b.radius * this.prefs.scale + this.floor(b), 700 * AU]; return [b.comet ? 3e4 : b.sat || b.probe ? b.radius * this.prefs.scale * 1.6 : b.radius * this.prefs.scale * 1.25, 700 * AU]; }
   private niceDist(b: Body): number { const narrow = this.narrow; if (b.id === 'sun') return b.radius * this.prefs.scale * 6 * narrow; if (b.comet) return 0.9 * AU * narrow; return b.radius * this.prefs.scale * (b.id === 'saturn' ? 7.5 : b.sat || b.probe ? 4.2 : 4.6) * narrow; }
   /** Vola verso un corpo. */
-  go(id: string, dist?: number, view?: { yaw: number; pitch: number }) {
-    const b = this.bodies.get(id); if (!b) return; const to = this.posOf(b);
+  go(id: string, dist?: number, view?: { yaw: number; pitch: number }, spot?: { lat: number; lon: number }) {
+    const b = this.bodies.get(id); if (!b) return; if (id !== this.focus && !spot) this.full = false; this.ground = null; const to = this.posOf(b);
     if (!to && b.probe) { this.say(tdb(this.jd) < b.probe.start ? `${b.name} è partita il ${b.probe.launch}: scegli una data successiva` : `${b.name}: la rotta pubblicata da JPL finisce il ${new Date((b.probe.end - 2440587.5) * 864e5).toLocaleDateString('it-IT')}`); return; }
     if (!to) { this.say(`${b.name}: i dati orbitali valgono solo entro ${VALID_DAYS} giorni dalla loro data. Torna ad «Adesso».`); return; }
     this.place(); const looking = add(this.cam, mul(this.fwd, this.dist)), pan = sub(looking, to), d1 = dist ?? this.niceDist(b), gap = len(pan), dm = Math.max(this.dist, d1, gap > Math.max(this.dist, d1) * 0.6 ? gap * 1.15 : 0);
@@ -597,7 +654,7 @@ export class Space {
     if (!view && (!dist || b.ast) && b.kind !== 'sole' && !b.comet) { const s = unit(mul(to, -1)); yaw1 = Math.atan2(s[1], s[0]) + (b.probe?.l2 ? 2.15 : 0.75); if (b.id === 'saturn') pitch1 = this.litSide(yaw1); } // dal lato illuminato, con un po' d'ombra
     yaw1 = this.yaw + ((yaw1 - this.yaw + Math.PI * 3) % TAU + TAU) % TAU - Math.PI;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.fly = { t: calm ? 99 : 0, ta: dm > this.dist * 1.05 ? Math.min(1.5, 0.35 + 0.16 * Math.log(dm / this.dist)) : 0, tb: Math.min(3, 0.8 + 0.17 * Math.log(dm / d1)), d0: this.dist, dm, d1, pan, yaw0: this.yaw, yaw1, pitch0: this.pitch, pitch1 };
+    this.fly = { t: calm ? 99 : 0, ta: dm > this.dist * 1.05 ? Math.min(1.5, 0.35 + 0.16 * Math.log(dm / this.dist)) : 0, tb: Math.min(3, 0.8 + 0.17 * Math.log(dm / d1)), d0: this.dist, dm, d1, pan, yaw0: this.yaw, yaw1, pitch0: this.pitch, pitch1, spot };
     this.focus = id; this.spinV = { x: 0, y: 0 }; this.unpin();
     // da vicino il tempo veloce renderebbe illeggibile la rotazione
     const cap = b.sat ? 1 : b.kind === 'pianeta' || b.kind === 'luna' || b.kind === 'asteroide' ? 3 : 8;
@@ -623,6 +680,22 @@ export class Space {
     const e = this.bodies.get(id)!.probe!.encounters[k], R = this.bodies.get(e.host)!.radius, near = probeNear(this.bodies.get(id)!.probe!, e.jd)!.at, next = probeNear(this.bodies.get(id)!.probe!, e.jd + 0.02)!.at, sun = this.direction(e.host, 'sun', e.jd); let n = unit(cross(near, next)); if (dot(n, sun) < 0) n = mul(n, -1);
     const quick = e.km < 60000, d = Math.max(e.km * 3.6, R * 6); this.show(e.jd - (quick ? 0.11 : 0.55), e.host, d, add(mul(n, 0.75), mul(sun, 0.65)), quick ? 2 : 3);
   }
+  /** Scende su un luogo della superficie; se li' e' notte accende la luce uniforme. */
+  visit(id: string, p: Spot) {
+    const b = this.bodies.get(id), at = b && this.posOf(b); if (!b || !at) return; const k = this.prefs.scale, low = this.floor(b), room = Math.min(this.free.w, this.free.h), h = Math.min(b.radius * k * 1.1, Math.max(low, (Math.max(p.size, 1) * k * this.pxk) / (0.55 * room))), n = this.toward(b, p.lat, p.lon), dark = dot(n, unit(mul(at, -1))) < 0.1;
+    this.full = dark; this.slow();
+    this.go(id, b.radius * k + h, { yaw: Math.atan2(n[1], n[0]), pitch: Math.asin(Math.max(-1, Math.min(1, n[2]))) }, { lat: p.lat, lon: p.lon }); this.say(`${p.name}: ${p.kind}${p.size ? `, ${num(p.size)} km` : ''}${dark ? '. Lì è notte: ho acceso la luce uniforme' : ''}`);
+  }
+  /** Scende verso il suolo sotto la camera, dal lato illuminato. */
+  descend() { const b = this.bodies.get(this.focus)!, at = this.posOf(b); if (!at || !SOURCES[b.id]) return; this.slow(); const s = unit(mul(at, -1)), a = Math.atan2(s[1], s[0]) + 0.6, lit = dot(this.camDir, s) > 0.25; this.go(b.id, b.radius * this.prefs.scale * 1.4, lit ? { yaw: this.yaw, pitch: this.pitch } : { yaw: a, pitch: 0.15 }); }
+  /** Vicino al suolo il tempo scorre piano, altrimenti la notte arriva in pochi secondi. */ private slow() { if (this.speed > 1) { this.backSpeed ??= this.speed; this.speed = 1; } }
+  setFull(v: boolean) { this.full = v; this.emit(); }
+  /** Dati della vista da vicino, per la scheda. */
+  get surface(): { place: string; height: string; detail: string; credit: string; note?: string; loading: boolean } | null {
+    const b = this.bodies.get(this.focus)!, s = SOURCES[b.id]; if (!s || !this.close) return null; if (!this.ground) this.anchor(); const g = this.ground, h = (this.dist / this.prefs.scale - b.radius), f = this.surfaces.get(b.id); if (!g) return null;
+    const m = f?.finest ? Math.max(s.res, ((s.span / 2 ** f.finest) * RAD * b.radius * 1000) / s.px) : 0;
+    return { place: `${num(Math.abs(g.lat), 1)}° ${g.lat < 0 ? 'S' : 'N'}, ${num(Math.abs(g.lon), 1)}° ${g.lon < 0 ? 'O' : 'E'}`, height: km(Math.round(h)), detail: m ? (m >= 1000 ? `${num(m / 1000, 1)} km per punto` : `${num(Math.round(m / 10) * 10)} m per punto`) : 'mappa di base', credit: s.credit, note: s.note, loading: !!f?.loading };
+  }
   overview(au = 9) { this.go('sun', au * AU * Math.max(1, (0.9 * this.h) / this.free.w), { yaw: this.yaw, pitch: 0.62 }); }
   /** Inquadra un pianeta insieme alle sue lune principali. */
   system(id: string) { const p = this.bodies.get(id); if (!p?.planet) return; const l = moonsOf(p.planet.id), top = l.filter((m) => (m.radius ?? 0) > 190), a = Math.max(...(top.length ? top : l.filter((m) => m.regular)).map((m) => m.a), p.radius * 4); this.go(id, a * this.prefs.scale * 2.7 * this.narrow, { yaw: this.sunnyYaw(id), pitch: id === 'saturn' ? this.litSide(this.sunnyYaw(id)) * 1.4 : 0.5 }); }
@@ -636,8 +709,14 @@ export class Space {
   flip() { this.reverse = !this.reverse; this.emit(); }
   setJd(jd: number) { if (Number.isFinite(jd)) { this.jd = clampJd(jd); this.emit(); } }
   now() { this.jd = toJd(Date.now()); this.emit(); }
-  zoom(f: number) { const [a, b] = this.limits(); this.fly = null; this.dist = Math.min(b, Math.max(a, this.dist * f)); }
-  private rotate(dx: number, dy: number) { this.yaw -= dx; this.pitch = Math.max(-1.55, Math.min(1.55, this.pitch + dy)); }
+  zoom(f: number) { const [a, b] = this.limits(); this.fly = null; const o = this.bodies.get(this.focus)!, r = SOURCES[o.id] ? o.radius * this.prefs.scale : 0; this.dist = Math.min(b, Math.max(a, r + (this.dist - r) * f)); if (r && !this.ground) this.anchor(); }
+  private rotate(dx: number, dy: number) {
+    const o = this.bodies.get(this.focus)!;
+    if (SOURCES[o.id]) { // vicino al suolo il trascinamento segue il terreno
+      const h = this.dist / (o.radius * this.prefs.scale) - 1, k = Math.min(1, ((1 + 0.6 * clamp01(h / 3)) * h) / this.pxk / 0.0055), c = Math.cos(this.roll), s = Math.sin(this.roll), x = dx * c + dy * s, y = dy * c - dx * s; dy = y * k; dx = (x * k) / (h < NEAR - 1 ? Math.max(0.12, Math.cos(this.pitch)) : 1);
+    }
+    this.yaw -= dx; this.pitch = Math.max(-1.55, Math.min(1.55, this.pitch + dy)); this.anchor();
+  }
   nudge(dx: number, dy: number) { this.fly = null; this.rotate(dx, dy); }
   async refreshSats() { try { if (await this.sats.refresh()) { this.buildBodies(); if (!this.bodies.has(this.focus)) this.focus = 'earth'; this.say('Orbite dei satelliti aggiornate da CelesTrak'); } } catch { /* senza rete restano i dati salvati */ } }
 
@@ -656,8 +735,9 @@ export class Space {
     });
     const end = (e: PointerEvent) => { if (!this.pointers.delete(e.pointerId)) return; if (performance.now() - this.moveAt > 60) this.spinV = { x: 0, y: 0 }; if (e.type === 'pointerup' && !this.down.moved && !this.pointers.size) { 
       // con il dito: prima cio' che e' proprio sotto, poi quello che sta nei dintorni
-      const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, touch = e.pointerType !== 'mouse'; const name = touch ? this.nameBoxes.find((q) => x >= q[0] && x <= q[0] + q[2] && y >= q[1] - 3 && y <= q[1] + q[3] + 3) : undefined; let b = (name && this.bodies.get(name[4])) || this.pick(e.clientX, e.clientY, 12), h = b ? null : this.pickLine(x, y, 8);
+      const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, touch = e.pointerType !== 'mouse'; const name = touch ? this.nameBoxes.find((q) => x >= q[0] && x <= q[0] + q[2] && y >= q[1] - 3 && y <= q[1] + q[3] + 3) : undefined; if (name?.[4].startsWith('@')) { this.visitTag(name[4]); return; } let b = (name && this.bodies.get(name[4])) || this.pick(e.clientX, e.clientY, 12), h = b ? null : this.pickLine(x, y, 8);
       if (!b && !h && touch) { b = this.pick(e.clientX, e.clientY, 24); h = b ? null : this.pickLine(x, y, 20); }
+      if (b && b.id === this.focus && this.close) return; // un tocco sul suolo non deve riportare in alto
       if (b) this.go(b.id); else { if (h) { h.pinned = true; this.hit = h; this.emitTip(); } else this.unpin(); } } };
     on('pointerup', end); on('pointercancel', end); on('pointerleave', () => { this.pointer = null; });
     on('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(Math.max(-120, Math.min(120, e.deltaMode ? e.deltaY * 30 : e.deltaY)) * 0.0016)); });

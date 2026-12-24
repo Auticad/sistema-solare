@@ -26,6 +26,10 @@ ${NOISE}
 varying vec2 vUv; varying vec3 vN, vV, vO;
 uniform sampler2D map, night, clouds, ring;
 uniform vec3 sun, c1, c2, rim, center, ringN; uniform vec4 look; uniform vec2 ringR; uniform float cloudShift, seed;
+uniform float full, cloudK;
+#ifdef TILED
+  uniform sampler2D fine; uniform vec4 box; uniform float fade; uniform vec3 gain; uniform float contrast;
+#endif
 uniform vec4 occ[6]; uniform int nOcc; uniform float sunR, blush;
 /* Quota di disco solare visibile dal punto P: la sfera che lo copre e' vista con raggio ro, il Sole con raggio sunR. */
 float sunlight(vec3 P) {
@@ -44,17 +48,24 @@ void main() {
   vec3 N = normalize(vN), V = normalize(-vV), base; float d = dot(N, sun), spec = 0.;
   #ifdef TEXTURED
     base = texture2D(map, vUv).rgb;
+    #ifdef TILED
+      vec3 f = texture2D(fine, (vUv - box.xy) / box.zw).rgb; float seen = smoothstep(.012, .05, f.g) * fade; f = mix(vec3(.56), f, contrast) * gain; f = mix(f, 1. - .3 * exp(-(f - .7) / .3), step(.7, f)); // le zone chiare si comprimono, senza bruciarsi
+      #ifdef MONO
+        vec3 tone = texture2D(map, vUv, 4.).rgb; f *= tone / max(dot(tone, vec3(.333)), .02); // il colore viene dalla mappa di base, sfocata
+      #endif
+      base = mix(base, min(f, vec3(1.)), seen); // dove la sonda non ha visto nulla resta la mappa di base
+    #endif
   #else
     vec3 q = normalize(vO) * look.x + seed; float f = fbm(q + fbm(q * 1.7) * look.w);
     base = mix(c1, c2, smoothstep(.3, .68, f)); base *= 1. + look.y * (crater(normalize(vO) * 5. + seed) + .6 * crater(normalize(vO) * 13. + seed));
     base += look.z * (1. - smoothstep(0., .035, abs(fbm(q * 1.4 + 3.) - .5))) * (c2 - c1);
   #endif
-  float light = max(d, 0.);
+  float light = mix(max(d, 0.), .8, full);
   #ifdef STAR
     float mu = max(dot(N, V), 0.); gl_FragColor = vec4(mix(base, vec3(1., .93, .72), .35) * (.62 + .6 * mu), 1.); return;
   #endif
   #ifdef EARTH
-    float cl = texture2D(clouds, vec2(vUv.x + cloudShift, vUv.y)).r; float sea = smoothstep(.06, .2, base.b - base.r);
+    float cl = texture2D(clouds, vec2(vUv.x + cloudShift, vUv.y)).r * cloudK; float sea = smoothstep(.06, .2, base.b - base.r);
     spec = sea * (1. - cl) * pow(max(dot(reflect(-sun, N), V), 0.), 28.) * .55; base = mix(base * 1.12, vec3(1.), cl * .82);
   #endif
   #ifdef RINGED
@@ -62,12 +73,12 @@ void main() {
     vec3 P = vV - center; float dn = dot(sun, ringN), t = -dot(P, ringN) / dn;
     if (t > 0.) { float r = (length(P + sun * t) - ringR.x) / (ringR.y - ringR.x); if (r > 0. && r < 1.) light *= 1. - .8 * texture2D(ring, vec2(r, .5)).a; }
   #endif
-  float vis = nOcc > 0 ? sunlight(vV) : 1.; float lit = pow(light, .85);
+  float vis = nOcc > 0 ? mix(sunlight(vV), 1., full) : 1.; float lit = pow(light, .85);
   vec3 col = base * (lit * vis * 1.08 + .035) + vis * spec * vec3(1., .95, .85);
   // Luna nell'ombra della Terra: resta la luce rossa rifratta dall'atmosfera
   col += blush * (1. - vis) * lit * base * vec3(.34, .085, .035);
   #ifdef EARTH
-    col += texture2D(night, vUv).rgb * vec3(1.5, 1.35, 1.) * (1. - smoothstep(-.18, .06, d)) * (1. - .7 * cl);
+    col += texture2D(night, vUv).rgb * vec3(1.5, 1.35, 1.) * (1. - smoothstep(-.18, .06, d)) * (1. - .7 * cl) * (1. - full);
   #endif
   col += rim * pow(1. - max(dot(N, V), 0.), 3.) * smoothstep(-.25, .5, d) * vis;
   gl_FragColor = vec4(col, 1.);
@@ -81,7 +92,7 @@ export function bodyMaterial(o: Look): THREE.ShaderMaterial {
     map: { value: o.map ?? blank }, night: { value: o.night ?? blank }, clouds: { value: o.clouds ?? blank }, ring: { value: o.ring ?? blank },
     sun: { value: new THREE.Vector3(1, 0, 0) }, center: { value: new THREE.Vector3() }, ringN: { value: new THREE.Vector3(0, 1, 0) }, ringR: { value: new THREE.Vector2(...(o.ringR ?? [1, 2])) },
     c1: { value: new THREE.Color(o.c1 ?? '#8a8580') }, c2: { value: new THREE.Color(o.c2 ?? '#c4beb6') }, rim: { value: new THREE.Color(o.rim ?? '#000000') },
-    look: { value: new THREE.Vector4(...(o.look ?? [2.4, 0.35, 0, 0.6])) }, occ: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, nOcc: { value: 0 }, sunR: { value: 0.0047 }, blush: { value: 0 }, cloudShift: { value: 0 }, seed: { value: o.seed ?? 0 }
+    look: { value: new THREE.Vector4(...(o.look ?? [2.4, 0.35, 0, 0.6])) }, occ: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, nOcc: { value: 0 }, sunR: { value: 0.0047 }, blush: { value: 0 }, cloudShift: { value: 0 }, cloudK: { value: 1 }, full: { value: 0 }, seed: { value: o.seed ?? 0 }
   } });
 }
 /** Alone dell'atmosfera, visto dall'esterno. */
