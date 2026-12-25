@@ -14,7 +14,7 @@ npm install
 npm run dev        # sviluppo, http://localhost:5176
 npm run build      # build di produzione in dist/
 npm run preview    # prova della build, http://localhost:4176
-npm test           # 222 test, in gran parte confronti con JPL Horizons
+npm test           # 236 test, in gran parte confronti con JPL Horizons
 npm run dati       # riscarica comete, passaggi di asteroidi e satelliti
 ```
 
@@ -63,6 +63,14 @@ La voce «Galassie» mostra la Via Lattea in 3D, ricostruita dalle misure: bracc
 «Galassie» aggiunge nove galassie vicine in 3D: Andromeda, Triangolo, Centaurus A, Girandola, Vortice, Sombrero, M87, NGC 1300 e Antenne. Sono ricostruzioni dalle caratteristiche osservate (tipo, dimensioni, inclinazione, bracci, barra, polvere), con la fotografia vera di Hubble accanto (ESA/Hubble, CC BY 4.0). «Mappa» le colloca attorno alla Via Lattea, ciascuna nella sua direzione e alla sua distanza.
 
 ![Le nove galassie ricostruite](docs/img/galassie-vicine.jpg)
+
+## Viaggi fra pianeti ed eclissi sulla carta
+
+In «Eventi», «Viaggi fra pianeti» calcola le finestre di lancio fra due pianeti (problema di Lambert), disegna la rotta e il diagramma dei costi: per Marte la prossima partenza è a novembre 2028. «Percorso sulla Terra», fra le eclissi di Sole, disegna la fascia di totalità sulla carta e dà gli orari per la città scelta.
+
+![Rotta Terra-Marte e diagramma dei costi](docs/img/viaggi.jpg)
+
+La mappa delle galassie include 43 galassie luminose e 766 nane del Local Volume Database (Pace 2025, CC0), più gli ammassi della Vergine e della Fornace.
 
 ## Puntare il telefono verso il cielo
 

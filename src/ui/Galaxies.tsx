@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { GalaxyView, type ViewName } from '../render/galaxy';
 import { GALACTIC_YEAR, KPC, R0, SUN_SPEED } from '../engine/milkyway';
 import { HOLES, facts, type Hole } from '../engine/blackhole';
-import { GALAXIES, galaxy, photoOf } from '../engine/galaxies';
+import { CATALOG, CLUSTERS, DWARFS, GALAXIES, NEIGHBORS, galaxy, photoOf } from '../engine/galaxies';
 import type { Vec3 } from '../engine/math';
 
 const n = (v: number, d = 0) => v.toLocaleString('it-IT', { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -84,8 +84,13 @@ export function Galaxies({ entry, onClose, onSolar }: { entry: Vec3 | null; onCl
           </> : mode === 'mappa' ? <>
             <p className="legend">Punti di vista</p>
             <div className="group views">{([['insieme', 'Insieme'], ['alto', "Dall'alto"], ['locale', 'Gruppo Locale']] as [ViewName, string][]).map(([v, l]) => <button key={v} className="btn" onClick={() => view.look(v)}>{l}</button>)}</div>
+            <div className="checks">{([['others', 'Altre galassie'], ['clusters', 'Ammassi']] as const).map(([k, l]) => <label key={k} className="check"><input type="checkbox" checked={view[k]} onChange={(e) => view.set({ [k]: e.target.checked })} />{l}</label>)}</div>
             <ul className="far">{far.map((x) => <li key={x.id}><button onClick={() => view.show(x.id)}><span>{x.name}</span><span>{span(x.dist)}</span></button></li>)}</ul>
-            <p className="small">La Via Lattea è al centro. Ogni galassia sta nella sua direzione e alla sua distanza; l'asta la collega al piano della Via Lattea e i cerchi segnano 2,5, 10, 25, 50 e 75 milioni di anni luce. Le distanze hanno un'incertezza del 10-20 per cento. Tocca un nome per visitare la galassia.</p>
+            {view.clusters && <ul className="far">{CLUSTERS.map((c) => <li key={c.id}><button onClick={() => view.focus([c.at[0] / KPC, c.at[1] / KPC, c.at[2] / KPC])}><span>{c.name}</span><span>{span(c.dist)}</span></button></li>)}</ul>}
+            {view.others && <details className="flat"><summary>Altre {NEIGHBORS.length} galassie luminose</summary><ul className="far">{[...NEIGHBORS].sort((a, b) => a.dist - b.dist).map((g) => <li key={g.key}><button onClick={() => view.focus([g.at[0] / KPC, g.at[1] / KPC, g.at[2] / KPC])}><span>{g.name}</span><span>{span(g.dist)}</span></button></li>)}</ul></details>}
+            <p className="small">La Via Lattea è al centro. Ogni galassia sta nella sua direzione e alla sua distanza; l'asta la collega al piano della Via Lattea e i cerchi segnano 2,5, 10, 25, 50 e 75 milioni di anni luce. Tocca un nome ricostruito per visitare la galassia, gli altri per centrare la mappa.</p>
+            <p className="small">Punti gialli: {NEIGHBORS.length} galassie luminose. Punti azzurri: {DWARFS.length} galassie nane. Posizioni e distanze dal <a href={CATALOG.url} target="_blank" rel="noreferrer">Local Volume Database</a> ({CATALOG.version}), che arriva a circa 40 milioni di anni luce: oltre, la mappa è vuota perché il catalogo finisce, non perché manchino galassie. Le distanze hanno un'incertezza del 5-10 per cento, che allunga i gruppi lungo la linea di vista.</p>
+            <p className="small">Ammassi: la Vergine ha circa {n(CLUSTERS[0].members)} galassie, la Fornace circa {CLUSTERS[1].members}. I punti arancioni ne indicano posizione ed estensione, non sono galassie catalogate.</p>
           </> : !buco ? <>
             <p className="legend">Punti di vista</p>
             <div className="group views">{([['insieme', 'Insieme'], ['alto', "Dall'alto"], ['taglio', 'Di taglio'], ['centro', 'Centro'], ['sole', 'Dal Sole']] as [ViewName, string][]).map(([v, l]) => <button key={v} className="btn" onClick={() => view.look(v)}>{l}</button>)}</div>

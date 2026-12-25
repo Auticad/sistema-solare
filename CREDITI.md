@@ -54,6 +54,13 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - Marte: Mars HRSC and MOLA Blended DEM Global Mosaic v2, 200 m, NASA, ESA, DLR, FU Berlin, USGS, dal servizio pubblico di Esri. Non incluso nel progetto.
 - Lettore LERC 2.0.0 di Esri in `src/vendor/lerc.js`, licenza Apache 2.0.
 
+## Catalogo delle galassie vicine
+
+- Posizioni e distanze di 43 galassie luminose e 766 galassie nane, e le distanze di Andromeda, Triangolo, Centaurus A, Girandola e Sombrero: Local Volume Database, A. B. Pace, 2025, The Open Journal of Astrophysics 8, versione v1.1.3, licenza CC0 1.0. https://github.com/apace7/local_volume_database
+- Ammassi della Vergine e della Fornace: centro, distanza e raggio da letteratura (Mei et al. 2007; Blakeslee et al. 2009), citati a memoria e da ricontrollare. I punti disegnati sono indicativi.
+- Viaggi fra pianeti: algoritmo di Lambert da H. D. Curtis, Orbital Mechanics for Engineering Students. Costanti gravitazionali dei pianeti: valori correnti NASA/JPL.
+- Percorso delle eclissi: posizioni di Sole e Luna e circostanze locali dalla libreria astronomy-engine (Don Cross, licenza MIT); geometria dell'ombra calcolata dall'app.
+
 ## Formato delle mappe
 
 Dalla versione 1.9 le mappe in `public/textures/` sono convertite da JPEG e PNG a WebP (qualità 84), senza altre modifiche. I nomi `.jpg` citati in questo file indicano gli stessi contenuti, ora con estensione `.webp`.

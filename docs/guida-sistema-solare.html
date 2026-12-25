@@ -32,7 +32,7 @@
 <body>
 <main>
 <h1>Sistema solare</h1>
-<p class="sub">Guida del progetto: sistema solare in 3D con proporzioni reali, React + TypeScript + Vite + Three.js, PWA. Versione 1.9 del 25 dicembre 2026.</p>
+<p class="sub">Guida del progetto: sistema solare in 3D con proporzioni reali, React + TypeScript + Vite + Three.js, PWA. Versione 2.0 del 25 dicembre 2026.</p>
 
 <h2>1. Sintesi</h2>
 <p>L'app calcola dove si trovano Sole, pianeti, 460 lune, comete, asteroidi, satelliti artificiali e sonde alla data scelta e li mostra in 3D nella stessa scala, dai 109 metri della ISS alle decine di miliardi di chilometri dell'orbita di Plutone. La base tecnica è quella di Cube-Rubik. Le posizioni vengono da dati JPL e CelesTrak e sono confrontate con JPL Horizons nei test.</p>
@@ -311,12 +311,52 @@
 <p>Il flusso esegue <code>npm run dati</code>, poi controlli, test e build. Solo se passano salva i dati con un commit e ripubblica il sito.</p>
 <div class="warn"><span class="label">Attenzione</span> Da ora il repository riceve commit anche da GitHub. Prima di lavorare in locale: <code>git pull --rebase</code>, altrimenti il push viene rifiutato. Il flusso non è stato eseguito: va provato una volta a mano dalla scheda Actions («Dati», «Run workflow»).</div>
 
-<h2>12. Il nodo delle proporzioni</h2>
+<h2>12. Le novità della versione 2.0</h2>
+<h3>Altre galassie e ammassi sulla mappa</h3>
+<p>La mappa delle distanze mostra ora anche le galassie del Local Volume Database (A. B. Pace, 2025, licenza CC0): 43 galassie luminose (punti gialli, con il nome) e 766 galassie nane (punti azzurri). Ogni punto è una galassia vera, con posizione e distanza misurate. Un clic su un nome centra la mappa lì.</p>
+<figure><img src="img/mappa-catalogo.jpg" alt="La mappa con le galassie del catalogo e l'ammasso della Vergine"><figcaption>I gruppi di M81, dello Scultore e di Centaurus A emergono da soli dai dati.</figcaption></figure>
+<p>La distanza si ricava dal modulo di distanza del catalogo:</p>
+<pre><code><span class="cm">// mu: modulo di distanza; risultato in parsec</span>
+<span class="va">d</span> = <span class="nu">10</span> ** (<span class="va">mu</span> / <span class="nu">5</span> + <span class="nu">1</span>);</code></pre>
+<ul>
+<li><strong>Distanze corrette</strong>: Andromeda, Triangolo, Centaurus A, Girandola e Sombrero ora usano i valori del catalogo (2,53, 2,8, 12,0, 22,7 e 31,1 milioni di anni luce) al posto di quelli arrotondati o ripresi a memoria.</li>
+<li><strong>Limite del catalogo</strong>: arriva a circa 40 milioni di anni luce. Oltre, la mappa è vuota perché il catalogo finisce.</li>
+<li><strong>Ammassi</strong>: Vergine (circa 1300 galassie, 54 milioni di anni luce) e Fornace (circa 58 galassie, 65 milioni). I punti arancioni sono indicativi, non galassie catalogate.</li>
+<li><strong>Aggiornamento</strong>: <code>python tools/galassie-vicine.py</code> rigenera <code>src/data/galassie.json</code> da un clone del catalogo.</li>
+</ul>
+<div class="warn"><span class="label">Da ricontrollare</span> Centro, distanza e raggio dei due ammassi sono valori di letteratura citati a memoria (Mei et al. 2007 per la Vergine, Blakeslee et al. 2009 per la Fornace). Il tentativo di leggere il catalogo SIMBAD è fallito: il servizio non rispondeva.</div>
+<h3>Quando partire per Marte</h3>
+<p>In «Eventi», «Viaggi fra pianeti» apre lo strumento. Scelti due pianeti, calcola le finestre di lancio, disegna la rotta e mostra il diagramma dei costi per ogni data di partenza e durata.</p>
+<figure><img src="img/viaggi.jpg" alt="Rotta Terra-Marte e diagramma dei costi"><figcaption>A sinistra la rotta, al centro il diagramma: le zone chiare sono le finestre.</figcaption></figure>
+<table><thead><tr><th>Partenza</th><th>Arrivo</th><th>Durata</th><th>Velocità oltre la fuga</th><th>Spinta dall'orbita bassa</th></tr></thead><tbody>
+<tr><td>31 ottobre 2026</td><td>6 settembre 2027</td><td>310 giorni</td><td>3,04 km/s</td><td>3,62 km/s</td></tr>
+<tr><td>23 novembre 2028</td><td>20 settembre 2029</td><td>301 giorni</td><td>3,01 km/s</td><td>3,61 km/s</td></tr>
+<tr><td>28 dicembre 2030</td><td>9 ottobre 2031</td><td>285 giorni</td><td>3,22 km/s</td><td>3,66 km/s</td></tr>
+</tbody></table>
+<p>Il calcolo è il problema di Lambert: dati due punti e un tempo di volo, trovare l'orbita che li unisce. La soluzione usa le variabili universali (Curtis, <em>Orbital Mechanics for Engineering Students</em>, algoritmo 5.2) ed è verificata sull'esempio numerico del manuale.</p>
+<ul>
+<li><strong>Criterio</strong>: una finestra è un minimo della somma delle velocità in eccesso alla partenza e all'arrivo.</li>
+<li><strong>Semplificazioni</strong>: rotta diretta, meno di un giro attorno al Sole, nessuna fionda gravitazionale, orbite basse a 300 km. Le missioni reali scelgono compromessi diversi.</li>
+<li><strong>Pianeti esterni</strong>: per i giganti gassosi sono indicate solo le velocità, non la spinta dei motori.</li>
+</ul>
+<h3>Percorso delle eclissi di Sole</h3>
+<p>In «Eventi», «Eclissi di Sole», la riga «Percorso sulla Terra» apre la carta con la fascia dove l'eclisse è totale o anulare, le ore di passaggio e ciò che si vede dal luogo scelto.</p>
+<p>La fascia nasce dalla geometria: l'asse che va dal Sole alla Luna viene prolungato fino a incontrare l'ellissoide terrestre, minuto per minuto. Il raggio dell'ombra in quel punto dà larghezza e durata. Confronto con i valori pubblicati:</p>
+<table><thead><tr><th>Eclisse</th><th>Durata massima calcolata</th><th>Valore pubblicato</th><th>Larghezza calcolata</th></tr></thead><tbody>
+<tr><td>12 agosto 2026, totale</td><td>2 min 21 s</td><td>2 min 18 s</td><td>276 km</td></tr>
+<tr><td>6 febbraio 2027, anulare</td><td>7 min 48 s</td><td>7 min 51 s</td><td>276 km</td></tr>
+<tr><td>2 agosto 2027, totale</td><td>6 min 28 s</td><td>6 min 23 s</td><td>260 km (258)</td></tr>
+<tr><td>26 gennaio 2028, anulare</td><td>10 min 24 s</td><td>10 min 27 s</td><td>325 km</td></tr>
+</tbody></table>
+<p>Gli orari locali (inizio, massimo, fine, percentuale coperta) vengono dalla libreria astronomy-engine.</p>
+<div class="warn"><span class="label">Limiti</span> I valori pubblicati della tabella sono citati a memoria. La Terra è senza rilievi e il bordo della Luna è liscio: i bordi della fascia possono scostarsi di qualche chilometro da quelli ufficiali. La zona, molto più ampia, in cui l'eclisse è parziale non è disegnata.</div>
+
+<h2>13. Il nodo delle proporzioni</h2>
 <p>In scala vera il sistema solare è quasi vuoto. Se il Sole fosse un pallone di 22 cm, la Terra sarebbe una sferetta di 2 mm a circa 24 metri. Una vista che comprenda entrambi non può mostrare la Terra: sarebbe molto più piccola di un pixel.</p>
 <p>Le app didattiche di solito gonfiano i pianeti e accorciano le distanze, e così perdono le proporzioni. Qui la scala resta vera e a cambiare è il segnale: un puntino di dimensione fissa indica il corpo da lontano e sparisce quando la sfera reale diventa più grande.</p>
 <div class="warn"><span class="label">Ingrandimento</span> Con × 10 e × 50 crescono della stessa misura tutti i corpi e le orbite delle lune attorno al loro pianeta. I rapporti fra i corpi restano reali, le distanze dal Sole pure; non resta reale il rapporto fra dimensioni e distanze dal Sole. Le lune più lontane si nascondono, perché finirebbero fra le orbite di altri pianeti.</div>
 
-<h2>13. Avvio</h2>
+<h2>14. Avvio</h2>
 <h3>Sul PC</h3>
 <p>Doppio clic su <code>Sistema-Solare.bat</code>. La prima volta installa le dipendenze (serve la rete), poi compila e apre <code>http://localhost:4176</code>. Da terminale:</p>
 <pre><code><span class="kw">cd</span> C:\dev\sistema-solare
@@ -324,13 +364,13 @@
 <span class="kw">npm</span> run dev        <span class="cm"># sviluppo, porta 5176</span>
 <span class="kw">npm</span> run build      <span class="cm"># build in dist/</span>
 <span class="kw">npm</span> run preview    <span class="cm"># prova della build, porta 4176</span>
-<span class="kw">npm</span> test           <span class="cm"># 222 test</span>
+<span class="kw">npm</span> test           <span class="cm"># 236 test</span>
 <span class="kw">npm</span> run dati       <span class="cm"># riscarica comete, passaggi di asteroidi e satelliti</span></code></pre>
 <p>Le porte sono diverse da quelle di Cube-Rubik (5175 e 4175): le due app possono restare aperte insieme.</p>
 <h3>Sull'iPhone</h3>
-<p>Serve la pubblicazione su GitHub Pages (sezione 18). Poi: Safari, Condividi, Aggiungi alla schermata Home.</p>
+<p>Serve la pubblicazione su GitHub Pages (sezione 19). Poi: Safari, Condividi, Aggiungi alla schermata Home.</p>
 
-<h2>14. Comandi</h2>
+<h2>15. Comandi</h2>
 <table>
 <thead><tr><th>Azione</th><th>Mouse o dito</th><th>Tastiera</th></tr></thead>
 <tbody>
@@ -345,7 +385,7 @@
 <p>Avvicinandosi a un corpo il tempo rallenta da solo: a un giorno al secondo la Terra farebbe un giro ogni secondo. I corpi che farebbero più di un quinto di giro per fotogramma vengono nascosti, altrimenti sembrerebbero saltare a caso.</p>
 <figure><img src="img/terra.jpg" alt="La Terra con i satelliti artificiali"><figcaption>La Terra il 22 dicembre 2026 alle 17:13: il Sole è sopra il Sud America, in Africa è sera.</figcaption></figure>
 
-<h2>15. Come si calcolano le posizioni</h2>
+<h2>16. Come si calcolano le posizioni</h2>
 <h3>Pianeti</h3>
 <p>Sei numeri descrivono un'orbita: semiasse, eccentricità, inclinazione, nodo, perielio e punto di partenza. JPL li pubblica con la loro variazione per secolo, validi dal 1800 al 2050. Dal tempo si ricava l'anomalia media M, poi l'anomalia eccentrica E risolvendo l'equazione di Keplero con il metodo di Newton:</p>
 <pre><code><span class="cm">// M = E - e · sin E, risolta per E</span>
@@ -380,7 +420,7 @@
 </table>
 <div class="warn"><span class="label">Limite</span> Fuori dal periodo 2024-2030 cresce lo scarto delle lune, escluse la Luna e le quattro galileiane. Gli altri asteroidi seguono un'orbita ellittica fissa: dopo qualche anno la posizione è indicativa. Per osservare un'eclissi vanno usate le previsioni ufficiali e un filtro solare certificato.</div>
 
-<h2>16. Come si disegna una scala così ampia</h2>
+<h2>17. Come si disegna una scala così ampia</h2>
 <ul>
 <li><b>Camera all'origine.</b> Le posizioni sono in chilometri a doppia precisione; prima di passarle alla scheda grafica si sottrae la posizione della camera. Senza questo passaggio la ISS, a 150 milioni di km dal Sole, tremerebbe di chilometri.</li>
 <li><b>Profondità logaritmica.</b> Permette di avere nella stessa scena un pannello solare a 100 metri e Nettuno a 4,5 miliardi di km.</li>
@@ -390,7 +430,7 @@
 <figure><img src="img/saturno.jpg" alt="Saturno con gli anelli"><figcaption>A dicembre 2026 il Sole illumina la faccia sud degli anelli: la camera si mette da quel lato.</figcaption></figure>
 <figure><img src="img/iss.jpg" alt="La ISS"><figcaption>La ISS in scala reale, orientata secondo il verso del moto.</figcaption></figure>
 
-<h2>17. Aggiornare i dati</h2>
+<h2>18. Aggiornare i dati</h2>
 <table>
 <thead><tr><th>Dati</th><th>Come si aggiornano</th><th>Perché</th></tr></thead>
 <tbody>
@@ -403,21 +443,21 @@
 </table>
 <p>Per le comete basta un aggiornamento ogni qualche mese, o quando se ne scopre una interessante. CelesTrak chiede di non riscaricare lo stesso gruppo più di una volta ogni due ore: l'app rispetta il limite, il comando va usato con lo stesso criterio.</p>
 
-<h2>18. PWA e GitHub Pages</h2>
+<h2>19. PWA e GitHub Pages</h2>
 <p>Dopo la prima apertura l'app funziona senza rete, texture comprese (circa 6 MB in tutto). Per pubblicarla:</p>
 <ol>
 <li>Il repository <code>Auticad/sistema-solare</code> esiste già. Inviare la versione nuova:
 <pre><code><span class="kw">cd</span> C:\dev\sistema-solare
 <span class="kw">npm</span> install
 <span class="kw">git</span> add .
-<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Sistema solare 1.9"</span>
+<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Sistema solare 2.0"</span>
 <span class="kw">git</span> push</code></pre></li>
 <li>In Settings, Pages, la sorgente deve essere GitHub Actions.</li>
 </ol>
 <p>Se il repository ha un altro nome, va cambiata la base in <code>vite.config.ts</code>. A ogni nuova versione si aumenta il numero di <code>CACHE</code> in <code>public/sw.js</code>.</p>
 <div class="warn"><span class="label">Licenze</span> Le mappe dei pianeti sono di Solar System Scope e molte di quelle delle lune degli autori di Stellarium, CC BY 4.0; quella di Callisto è CC BY-SA. La citazione nel README, in CREDITI.md e nell'aiuto dell'app deve restare.</div>
 
-<h2>19. Struttura del codice</h2>
+<h2>20. Struttura del codice</h2>
 <table>
 <thead><tr><th>Cartella</th><th>Contenuto</th></tr></thead>
 <tbody>
@@ -430,10 +470,10 @@
 </tbody>
 </table>
 
-<h2>20. Verifiche eseguite</h2>
+<h2>21. Verifiche eseguite</h2>
 <ul>
-<li>222 test, in gran parte confronti con le posizioni di Horizons salvate in <code>tests/horizons.json</code>.</li>
-<li>128 prove nel browser: puntamento del cielo, galassie vicine, mappa, Via Lattea, buchi neri, rilievo, superfici, traiettorie, menu, ricerca, sonde, sciami, eclissi, Apophis, Perseidi, cielo, confronto, tempo, scelta dei corpi, ricerca, trascinamento, zoom, ingrandimento, preferenze, salto di data, uso senza rete, telefono in verticale e in orizzontale.</li>
+<li>236 test, in gran parte confronti con le posizioni di Horizons salvate in <code>tests/horizons.json</code>.</li>
+<li>140 prove nel browser: viaggi fra pianeti, percorso delle eclissi, puntamento del cielo, galassie vicine, mappa, Via Lattea, buchi neri, rilievo, superfici, traiettorie, menu, ricerca, sonde, sciami, eclissi, Apophis, Perseidi, cielo, confronto, tempo, scelta dei corpi, ricerca, trascinamento, zoom, ingrandimento, preferenze, salto di data, uso senza rete, telefono in verticale e in orizzontale.</li>
 <li>Il punto sorvolato dalla ISS coincide con quello calcolato da <code>satellite.js</code>; a mezzogiorno UTC il Sole è sul meridiano di Greenwich.</li>
 <li>L'eclissi del 2 agosto 2027 ha il massimo alle 10:06 UTC a 25,5 N 33,2 E.</li>
 <li>Voyager 1 a un giorno luce dalla Terra il 18 novembre 2026 alle 10:16:07 UTC, come comunicato da NASA: scarto sotto un secondo luce.</li>
@@ -442,13 +482,10 @@
 </ul>
 <div class="warn"><span class="label">Non verificato</span> La fluidità su una scheda grafica reale e su iPhone, e la posizione del dispositivo su un telefono vero. La parte nuova di <code>npm run dati</code>, i passaggi degli asteroidi, è provata solo sulla risposta JPL già scaricata.</div>
 
-<h2>21. Possibili passi successivi</h2>
+<h2>22. Possibili passi successivi</h2>
 <table>
 <thead><tr><th>Miglioramento</th><th>Che cosa aggiunge</th><th>Impegno</th></tr></thead>
 <tbody>
-<tr><td>Altre galassie e ammassi</td><td>Le galassie del Gruppo Locale e l'ammasso della Vergine sulla mappa, con distanze da un catalogo.</td><td>medio</td></tr>
-<tr><td>Quando partire per Marte</td><td>Le finestre di lancio e la rotta di trasferimento fra due pianeti scelti, con lo stesso calcolo usato per le sonde.</td><td>medio</td></tr>
-<tr><td>Percorso delle eclissi</td><td>La fascia di totalità disegnata sulla Terra e gli orari di inizio e fine per la città scelta.</td><td>medio</td></tr>
 </tbody>
 </table>
 </main>

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ARMS, GALACTIC_YEAR, MARKS, R0, SUN, armRadius, build, cloudAt, CLOUDS, eclToGal, eqToGal, isMeasured, polar, warp } from '../src/engine/milkyway';
 import { HOLES, SHADOW, bend, facts } from '../src/engine/blackhole';
 import { fromRaDec } from '../src/engine/math';
-import { GALAXIES, JET, LOCAL, MAP_MARKS, buildGalaxy, galaxy, galaxyMarks, mapFrame, mapPlace, miniature, photoOf } from '../src/engine/galaxies';
+import { CATALOG, CLUSTERS, CLUSTER_MARKS, DWARFS, EXTRA_MARKS, NEIGHBORS, clusterDots, GALAXIES, JET, LOCAL, MAP_MARKS, buildGalaxy, galaxy, galaxyMarks, mapFrame, mapPlace, miniature, photoOf } from '../src/engine/galaxies';
 describe('Via Lattea', () => {
   it('coordinate galattiche: centro e polo nord dove devono stare', () => {
     const c = eqToGal(fromRaDec(266.405, -28.936)), p = eqToGal(fromRaDec(192.859, 27.128)); expect(c[0]).toBeGreaterThan(0.99999); expect(p[2]).toBeGreaterThan(0.99999);
@@ -46,7 +46,7 @@ describe('Galassie vicine', () => {
     expect(GALAXIES.filter((g) => g.dist < LOCAL).map((g) => g.id)).toEqual(['m31', 'm33']);
   });
   it('mappa: direzioni galattiche note e distanze rispettate', () => {
-    const a = lb('m31'); expect(a[0]).toBeCloseTo(121.17, 1); expect(a[1]).toBeCloseTo(-21.57, 1); expect(a[2]).toBeCloseTo(2.5e6, -3);
+    const a = lb('m31'); expect(a[0]).toBeCloseTo(121.17, 1); expect(a[1]).toBeCloseTo(-21.57, 1); expect(a[2]).toBeCloseTo(2.53e6, -3);
     const v = lb('m87'); expect(v[0]).toBeCloseTo(283.78, 1); expect(v[1]).toBeCloseTo(74.49, 1); const c = lb('cena'); expect(c[0]).toBeCloseTo(309.5, 0); expect(c[1]).toBeCloseTo(19.4, 0);
     expect(MAP_MARKS.filter((m) => m.go).length).toBe(10); expect(MAP_MARKS[0].go).toBe('via');
   });
@@ -70,5 +70,17 @@ describe('Galassie vicine', () => {
     const n = pts('n1300'), along = n.filter((p) => Math.abs(p[0]) > 2 && Math.abs(p[0]) < 6 && Math.abs(p[1]) < 1).length, across = n.filter((p) => Math.abs(p[1]) > 2 && Math.abs(p[1]) < 6 && Math.abs(p[0]) < 1).length; expect(along).toBeGreaterThan(across * 2.5);
     // Antenne: le code arrivano molto oltre i due corpi
     const t = pts('antenne'); expect(Math.max(...t.map((p) => Math.hypot(p[0], p[1])))).toBeGreaterThan(30); expect(Math.hypot(...JET.dir) * JET.len).toBeGreaterThan(1.4);
+  });
+  it('catalogo del Volume Locale: galassie luminose e nane al posto giusto', () => {
+    expect(CATALOG.source).toMatch(/Local Volume Database/); expect(NEIGHBORS.length).toBeGreaterThan(35); expect(DWARFS.length).toBeGreaterThan(500);
+    const gal = (p: number[]) => { const d = Math.hypot(...p); return [((Math.atan2(p[1], p[0]) * 180) / Math.PI + 360) % 360, (Math.asin(p[2] / d) * 180) / Math.PI, d]; };
+    const m81 = NEIGHBORS.find((g) => g.key === 'm_081')!, a = gal(m81.at); expect(a[0]).toBeCloseTo(142.09, 0); expect(a[1]).toBeCloseTo(40.9, 0); expect(a[2] / 1e6).toBeGreaterThan(11); expect(a[2] / 1e6).toBeLessThan(12.5);
+    const lmc = DWARFS.find((d) => d.name === 'Grande Nube di Magellano')!; expect(lmc.dist / 1e3).toBeGreaterThan(155); expect(lmc.dist / 1e3).toBeLessThan(170); expect(Math.abs(gal(lmc.at)[0] - 280.5)).toBeLessThan(1); expect(Math.abs(gal(lmc.at)[1] + 32.9)).toBeLessThan(1);
+    for (const k of ['m_031', 'm_033', 'ngc_5128', 'm_101', 'ngc_4594']) expect(NEIGHBORS.some((g) => g.key === k)).toBe(false);
+    expect(NEIGHBORS.every((g) => g.dist > 1e6 && g.dist < 4.5e7 && g.at.every(Number.isFinite))).toBe(true); const ids = [...MAP_MARKS, ...EXTRA_MARKS, ...CLUSTER_MARKS].map((m) => m.id); expect(new Set(ids).size).toBe(ids.length); expect(EXTRA_MARKS.some((m) => m.name === 'NGC 6822')).toBe(true);
+  });
+  it('ammassi: Vergine attorno a M87, punti indicativi sempre uguali ed entro il raggio', () => {
+    const v = CLUSTERS[0], m87 = mapPlace(galaxy('m87')), sep = Math.hypot(v.at[0] - m87[0], v.at[1] - m87[1], v.at[2] - m87[2]); expect(sep).toBeLessThan(2.5e6);
+    const a = clusterDots(v), b = clusterDots(v); expect(a.length).toBe(v.dots); expect(a[7]).toEqual(b[7]); for (const p of a) expect(Math.hypot(p[0] - v.at[0], p[1] - v.at[1], p[2] - v.at[2])).toBeLessThanOrEqual(v.radius * 1.001);
   });
 });

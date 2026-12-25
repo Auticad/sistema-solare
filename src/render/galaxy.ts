@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import starsRaw from '../data/stelle.json';
 import { KPC, MARKS, R0, SUN, build, eclToGal, eqToGal, type Cloud, type Mark } from '../engine/milkyway';
-import { GALAXIES, LOCAL, MAP_MARKS, MAP_RINGS, buildGalaxy, galaxy, galaxyMarks, mapPlace, miniature } from '../engine/galaxies';
+import { CLUSTERS, CLUSTER_MARKS, DWARFS, EXTRA_MARKS, GALAXIES, LOCAL, MAP_MARKS, NEIGHBORS, clusterDots, MAP_RINGS, buildGalaxy, galaxy, galaxyMarks, mapPlace, miniature } from '../engine/galaxies';
 import { RAD, fromRaDec, type Vec3 } from '../engine/math';
 import { HOLE_FRAGMENT } from './hole';
 
@@ -38,9 +38,9 @@ const SKY_FRAG = /* glsl */`varying vec3 vT; uniform float fade; void main() { v
 
 /** Vista della Via Lattea e simulazione di un buco nero, su una tela propria. */
 export class GalaxyView {
-  mode: Mode = 'via'; /** galassia mostrata nel modo 'galassia' */ galaxy = GALAXIES[0].id; names = true; orbit = true; dust = true; disk = true; notice = ''; onSolar: (() => void) | null = null;
+  mode: Mode = 'via'; /** galassia mostrata nel modo 'galassia' */ galaxy = GALAXIES[0].id; names = true; orbit = true; dust = true; disk = true; /** sulla mappa: le altre galassie del catalogo e gli ammassi */ others = true; clusters = true; notice = ''; onSolar: (() => void) | null = null;
   private renderer: THREE.WebGLRenderer; private scene = new THREE.Scene(); private camera = new THREE.PerspectiveCamera(FOV, 1, 1, 1e7);
-  private stars: THREE.Points; private dustDots: THREE.Points; private gal: { id: string; stars: THREE.Points; dust: THREE.Points } | null = null; private map: { group: THREE.Group; minis: THREE.Points[]; lines: THREE.LineSegments } | null = null; private poses: Partial<Record<Mode, Pose>> = {}; private sky: THREE.Points; private ring: THREE.LineLoop; private flat = new THREE.Scene(); private flatCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private holeMat: THREE.ShaderMaterial;
+  private stars: THREE.Points; private dustDots: THREE.Points; private gal: { id: string; stars: THREE.Points; dust: THREE.Points } | null = null; private map: { group: THREE.Group; minis: THREE.Points[]; lines: THREE.LineSegments; others: THREE.Points[]; clusters: THREE.Points } | null = null; private poses: Partial<Record<Mode, Pose>> = {}; private sky: THREE.Points; private ring: THREE.LineLoop; private flat = new THREE.Scene(); private flatCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private holeMat: THREE.ShaderMaterial;
   private pose: Pose; private up0: Vec3 = [0, 0, 1]; private fly: { t: number; T: number; a: Pose; b: Pose } | null = null;
   /** camera attorno al buco nero: angoli e distanza in raggi dell'orizzonte */ private hyaw = 0.6; private hpitch = 0.2; hdist = 26;
   private w = 1; private h = 1; private cx = 0.5; private cy = 0.5; private gx = 0.5; private gy = 0.5; private free = { l: 0, t: 0, r: 1e5, b: 1e5 }; private raf = 0; private last = 0; private dead = false; private clock = 0;
@@ -96,7 +96,10 @@ export class GalaxyView {
     for (const g of [null, ...GALAXIES]) { const c = miniature(g), at = g ? mapPlace(g) : O; for (const [k, dark] of [[c.stars, false], [c.dust, true]] as const) { const p = this.cloud(k, dark); p.position.set(...T(at)); p.userData.dark = dark; p.userData.near = !g || g.dist < LOCAL; minis.push(p); group.add(p); } if (g) seg.push(...T(at), ...T([at[0], at[1], 0])); }
     for (const R of MAP_RINGS) for (let i = 0; i < 180; i++) { const a = (i / 180) * 2 * Math.PI, b = ((i + 1) / 180) * 2 * Math.PI; seg.push(...T([Math.cos(a) * R * 1e6, Math.sin(a) * R * 1e6, 0]), ...T([Math.cos(b) * R * 1e6, Math.sin(b) * R * 1e6, 0])); }
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3)); const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#6f8fd6', transparent: true, opacity: 0.5, depthTest: false })); lines.frustumCulled = false; lines.renderOrder = 0; group.add(lines);
-    this.scene.add(group); this.map = { group, minis, lines };
+    // le altre galassie: punti di grandezza fissa sullo schermo, uno per galassia del catalogo
+    const dots = (pts: Vec3[], color: string, size: number, opacity: number) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap((p) => T(p)), 3)); const o = new THREE.Points(g, new THREE.PointsMaterial({ color, size, sizeAttenuation: false, transparent: true, opacity, depthTest: false })); o.frustumCulled = false; o.renderOrder = 3; group.add(o); return o; };
+    const others = [dots(DWARFS.map((d) => d.at), '#9fc4ff', 2.6, 0.85), dots(NEIGHBORS.map((n) => n.at), '#ffe2a8', 5.5, 0.95)], clusters = dots(CLUSTERS.flatMap(clusterDots), '#ffb27a', 2.4, 0.6);
+    this.scene.add(group); this.map = { group, minis, lines, others, clusters };
   }
   /** Sulla mappa le galassie sono ingrandite, altrimenti sarebbero punti: di quante volte, alla distanza di vista attuale. */
   get mag() { return clamp(this.pose.dist / 1.2e6, 3, 110); }
@@ -120,10 +123,12 @@ export class GalaxyView {
     if (m !== 'buco') this.pose = this.poses[m] ?? { ...(m === 'via' ? VIEWS.insieme! : m === 'mappa' ? this.mapViews().insieme! : this.galaxyViews().terra!) };
     this.emit();
   }
-  /** Clic su un nome della mappa. */
-  private pick(go: string) { if (go === 'via') { this.setMode('via'); this.look('insieme'); } else this.show(go); }
+  /** Centra la mappa su un punto (in kpc) e si avvicina. */
+  focus(at: Vec3) { if (this.mode !== 'mappa') this.setMode('mappa'); this.fly = { t: 0, T: 2, a: { ...this.pose }, b: { ...this.pose, target: at, dist: clamp(Math.hypot(...at) * KPC * 0.9, 2.5e6, 4e7) } }; this.emit(); }
+  /** Torna a guardare la Via Lattea al centro. */
+  private pick(go: string, at: Vec3) { if (go === '@') return this.focus(at); if (go === 'via') { this.setMode('via'); this.look('insieme'); } else this.show(go); }
   private get limits(): [number, number] { return this.mode === 'mappa' ? [4e5, 1.2e9] : this.mode === 'galassia' ? [1500, galaxy(this.galaxy).span * KPC * 14] : [MIN, MAX]; }
-  set(o: Partial<Pick<GalaxyView, 'names' | 'orbit' | 'dust' | 'disk'>>) { Object.assign(this, o); this.emit(); }
+  set(o: Partial<Pick<GalaxyView, 'names' | 'orbit' | 'dust' | 'disk' | 'others' | 'clusters'>>) { Object.assign(this, o); this.emit(); }
   zoom(f: number) {
     if (this.mode === 'buco') { this.hdist = clamp(this.hdist * f, 5, 90); return; }
     this.fly = null; const p = this.pose;
@@ -157,17 +162,17 @@ export class GalaxyView {
     const set = (o: THREE.Points, gain: number, mag = 1) => { const u = U(o); u.pxk.value = pxk; u.cap.value = 230 * dpr; u.gain.value = gain; u.mag.value = mag; };
     this.stars.visible = via; this.dustDots.visible = via && this.dust; set(this.stars, 1.15 - 0.3 * clamp(Math.log10(p.dist / 20000), 0, 1)); set(this.dustDots, 1);
     if (this.gal) { const ref = 20000 * Math.max(0.5, galaxy(this.gal.id).span / 16); this.gal.stars.visible = one; this.gal.dust.visible = one && this.dust; set(this.gal.stars, 1.4 - 0.3 * clamp(Math.log10(p.dist / ref), 0, 1)); set(this.gal.dust, 1); }
-    if (this.map) { this.map.group.visible = all; const k = this.mag; for (const o of this.map.minis) { const q = o.userData.near ? Math.min(k, 11) : k; o.scale.setScalar(q); o.visible = !o.userData.dark || this.dust; set(o, o.userData.dark ? 1.6 : 7, q * 1.9); } }
+    if (this.map) { this.map.group.visible = all; for (const o of this.map.others) o.visible = this.others; this.map.clusters.visible = this.clusters; const k = this.mag; for (const o of this.map.minis) { const q = o.userData.near ? Math.min(k, 11) : k; o.scale.setScalar(q); o.visible = !o.userData.dark || this.dust; set(o, o.userData.dark ? 1.6 : 7, q * 1.9); } }
     const su = (this.sky.material as THREE.ShaderMaterial).uniforms; su.dpr.value = dpr; su.fade.value = via ? clamp(1 - (away - 500) / 3500, 0, 1) : 0; this.sky.visible = su.fade.value > 0.01; this.sky.position.copy(cam.position);
     this.ring.visible = via && this.orbit && p.dist > 1500; this.renderer.render(this.scene, cam); this.label();
   }
   private label() {
     const p = this.pose, boxes: [number, number, number, number][] = [], seen = new Set<string>(), v = new THREE.Vector3();
-    const marks: Mark[] = this.mode === 'mappa' ? MAP_MARKS : this.mode === 'galassia' ? galaxyMarks(galaxy(this.galaxy)) : MARKS;
+    const marks: Mark[] = this.mode === 'mappa' ? [...MAP_MARKS, ...(this.clusters ? CLUSTER_MARKS : []), ...(this.others ? EXTRA_MARKS : [])] : this.mode === 'galassia' ? galaxyMarks(galaxy(this.galaxy)) : MARKS;
     for (const m of [...marks].sort((a, b) => a.rank - b.rank)) {
       if (p.dist < m.from || p.dist > m.to || (!this.names && m.rank > 1)) continue; v.set(...T(m.at, KPC)).project(this.camera); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) continue;
       const x = ((v.x + 1) / 2) * this.w, y = ((1 - v.y) / 2) * this.h, dot = m.rank < 2, wide = m.name.length * 7.2 + (dot ? 22 : 8), bx = dot ? x - 7 : x - wide / 2, by = m.below ? y + 10 : y - 10; if (bx < this.free.l || bx + wide > this.free.r || by < this.free.t || by + 20 > this.free.b) continue; if (boxes.some((b) => bx < b[0] + b[2] && bx + wide > b[0] && by < b[1] + b[3] && by + 20 > b[1])) continue; boxes.push([bx, by, wide, 20]);
-      let el = this.tagEls.get(m.id); if (!el) { el = document.createElement('button'); el.type = 'button'; el.tabIndex = -1; el.className = `tag gal${dot ? ' qui' : ''}${m.id === 'sole' ? ' sole' : ''}${m.go ? ' vai' : ''}`; el.textContent = m.name; if (m.id === 'sole') el.onclick = () => this.look('sole'); if (m.id === 'centro') el.onclick = () => this.look('centro'); const go = m.go; if (go) el.onclick = () => this.pick(go); this.tags.append(el); this.tagEls.set(m.id, el); }
+      let el = this.tagEls.get(m.id); if (!el) { el = document.createElement('button'); el.type = 'button'; el.tabIndex = -1; el.className = `tag gal${dot ? ' qui' : ''}${m.id === 'sole' ? ' sole' : ''}${m.go ? ' vai' : ''}`; el.textContent = m.name; if (m.id === 'sole') el.onclick = () => this.look('sole'); if (m.id === 'centro') el.onclick = () => this.look('centro'); const go = m.go; if (go) el.onclick = () => this.pick(go, m.at); this.tags.append(el); this.tagEls.set(m.id, el); }
       el.style.transform = `translate(${Math.round(bx)}px,${Math.round(by)}px)`; el.hidden = false; seen.add(m.id);
     }
     for (const [id, el] of this.tagEls) if (!seen.has(id)) el.hidden = true;
@@ -190,5 +195,5 @@ export class GalaxyView {
     const end = (e: PointerEvent) => { this.pointers.delete(e.pointerId); }; on('pointerup', end); on('pointercancel', end);
     on('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(clamp(e.deltaMode ? e.deltaY * 30 : e.deltaY, -120, 120) * 0.0016)); });
   }
-  dispose() { this.dead = true; cancelAnimationFrame(this.raf); for (const f of this.offs) f(); for (const el of this.tagEls.values()) el.remove(); for (const o of [this.stars, this.dustDots, this.sky, this.ring, ...(this.gal ? [this.gal.stars, this.gal.dust] : []), ...(this.map ? [...this.map.minis, this.map.lines] : [])]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } this.holeMat.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss(); }
+  dispose() { this.dead = true; cancelAnimationFrame(this.raf); for (const f of this.offs) f(); for (const el of this.tagEls.values()) el.remove(); for (const o of [this.stars, this.dustDots, this.sky, this.ring, ...(this.gal ? [this.gal.stars, this.gal.dust] : []), ...(this.map ? [...this.map.minis, this.map.lines, ...this.map.others, this.map.clusters] : [])]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } this.holeMat.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss(); }
 }

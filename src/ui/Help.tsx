@@ -33,7 +33,7 @@ export function Help({ onClose }: { onClose: () => void }) {
           <li>La Via Lattea è ricostruita dalle misure: nessuno l'ha mai fotografata da fuori. I bracci vicini seguono distanze misurate, il lato oltre il centro è prolungato.</li>
           <li>«Buchi neri» mostra le due fotografie vere, di Sagittarius A* e M87*, e una simulazione in cui girare attorno a un buco nero con il suo disco di gas.</li>
           <li>«Galassie», dentro il pannello, mostra nove galassie vicine da girare in 3D. Sono ricostruzioni dalle caratteristiche osservate; la foto vera di Hubble è accanto.</li>
-          <li>«Mappa» mette la Via Lattea al centro e le galassie alla loro distanza. Le distanze sono in scala, le galassie sono ingrandite. Tocca un nome per visitarla.</li>
+          <li>«Mappa» mette la Via Lattea al centro e le galassie alla loro distanza. Le distanze sono in scala, le galassie sono ingrandite. Tocca un nome per visitarla. I punti piccoli sono le altre galassie di un catalogo, fino a 40 milioni di anni luce.</li>
           <li>Per tornare: «Sistema solare» in alto, oppure avvicinati al Sole fino in fondo.</li>
         </ul>
         <h3>Trovare qualcosa</h3>
@@ -45,6 +45,8 @@ export function Help({ onClose }: { onClose: () => void }) {
         <ul>
           <li><b>Eventi</b>: sciami di meteore, eclissi, ombre delle lune su Giove, incontri storici delle sonde e asteroidi in avvicinamento. Tocca una riga per andare nel posto e nel momento giusti.</li>
           <li><b>Confronto</b>: i corpi affiancati nella stessa scala.</li>
+          <li><b>Viaggi fra pianeti</b>, in «Eventi»: quando partire per Marte o per un altro pianeta, con la rotta e il diagramma dei costi. Tocca il diagramma per provare altre date.</li>
+          <li><b>Percorso sulla Terra</b>, fra le eclissi di Sole in «Eventi»: la fascia dove l'eclisse è totale, sulla carta, e gli orari dal tuo luogo.</li>
           <li><b>Cielo</b>: che cosa si vede dalla tua città, con pianeti, costellazioni e passaggi della ISS. La posizione resta sul dispositivo.</li>
           <li><b>Punta il cielo</b>, dentro «Cielo»: orienta il telefono e vedi che cosa c'è in quella direzione, con pianeti, sonde e galassie. Se la direzione non torna, trascina di lato per correggere la bussola. Sul computer si trascina.</li>
         </ul>

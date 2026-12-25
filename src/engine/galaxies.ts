@@ -3,6 +3,7 @@
  *  i singoli punti sono indicativi. Lunghezze in kiloparsec, piano del disco = xy, come per la Via Lattea. */
 import { KPC, bag, build, eqToGal, rng, smooth, type Cloud, type Mark } from './milkyway';
 import { RAD, fromRaDec, type Vec3 } from './math';
+import catalog from '../data/galassie.json';
 
 type RGB = readonly [number, number, number];
 const WARM: RGB = [1, 0.86, 0.66], BLUE: RGB = [0.62, 0.76, 1], GOLD: RGB = [1, 0.78, 0.5], PINK: RGB = [1, 0.36, 0.55], WHITE: RGB = [1, 0.92, 0.8], PALE: RGB = [0.8, 0.87, 1];
@@ -66,7 +67,7 @@ const RADIUS = (g: { size: number }) => g.size / 2 / KPC;
 export const JET = { dir: [0.92, 0.36, 0.16] as Vec3, len: 1.5 };
 
 export const GALAXIES: Galaxy[] = [
-  { id: 'm31', name: 'Andromeda', catalog: 'M31', kind: 'spirale', where: 'Andromeda', ra: 10.6847, dec: 41.2687, dist: 2.5e6, size: 152000, tilt: 77, span: 25, pic: 'heic1502a', credit: 'NASA, ESA, J. Dalcanton, B. F. Williams, L. C. Johnson (University of Washington), the PHAT team, R. Gendler', shows: 'un tratto del disco, lungo oltre 40.000 anni luce',
+  { id: 'm31', name: 'Andromeda', catalog: 'M31', kind: 'spirale', where: 'Andromeda', ra: 10.6847, dec: 41.2687, dist: 2.53e6, size: 152000, tilt: 77, span: 25, pic: 'heic1502a', credit: 'NASA, ESA, J. Dalcanton, B. F. Williams, L. C. Johnson (University of Washington), the PHAT team, R. Gendler', shows: 'un tratto del disco, lungo oltre 40.000 anni luce',
     about: "La grande galassia più vicina, visibile a occhio nudo sotto un cielo buio. Ha un anello di stelle giovani a circa 33.000 anni luce dal centro e due compagne ellittiche, M32 e M110. Si sta avvicinando alla Via Lattea.",
     marks: [['M32', [1.5, -5.5, 2]], ['M110', [-7, 13, -3]], ['Anello di stelle giovani', [0, -10, 0]]],
     make: (m) => {
@@ -76,7 +77,7 @@ export const GALAXIES: Galaxy[] = [
       m.dustRing(9000, 9.1, 0.7, 0.05, 0.12, 0.3); m.dustRing(5000, 14, 1, 0.06, 0.1, 0.35); m.dustRing(3000, 5.5, 0.6, 0.05, 0.1, 0.3);
       m.frame({ at: [1.5, -5.5, 2] }, () => m.spheroid(5000, 0.22, 2.5, 0.8, GOLD, 0.08, 0.1)); m.frame({ at: [-7, 13, -3], rz: 0.6 }, () => m.spheroid(7000, 0.9, 6, 0.55, WARM, 0.045, 0.2));
     } },
-  { id: 'm33', name: 'Triangolo', catalog: 'M33', kind: 'spirale a bracci larghi e frammentati', where: 'Triangolo', ra: 23.4621, dec: 30.6599, dist: 2.7e6, size: 60000, tilt: 54, span: 10, pic: 'heic1901a', credit: 'NASA, ESA, M. Durbin, J. Dalcanton, B. F. Williams (University of Washington)', shows: 'la zona centrale, in un mosaico di 54 riprese',
+  { id: 'm33', name: 'Triangolo', catalog: 'M33', kind: 'spirale a bracci larghi e frammentati', where: 'Triangolo', ra: 23.4621, dec: 30.6599, dist: 2.8e6, size: 60000, tilt: 54, span: 10, pic: 'heic1901a', credit: 'NASA, ESA, M. Durbin, J. Dalcanton, B. F. Williams (University of Washington)', shows: 'la zona centrale, in un mosaico di 54 riprese',
     about: "La terza galassia del Gruppo Locale per grandezza, dopo Andromeda e la Via Lattea. Non ha un rigonfiamento centrale evidente. Ospita NGC 604, una delle più grandi regioni di formazione stellare conosciute nelle galassie vicine.",
     marks: [['NGC 604', [-2.6, 2.4, 0]]],
     make: (m) => {
@@ -85,7 +86,7 @@ export const GALAXIES: Galaxy[] = [
       m.spiral({ arms: 5, pitch: 38, Rin: 1.5, Rout: 8, phase: 1.3, width: 0.2, n: 6000, pink: 0.08, dust: 0.1, grow: 0.8, reach: [1, 0.7, 0.9, 0.6, 0.8] });
       m.blob(400, [-2.6, 2.4, 0], 0.13, PINK, 0.6, 0.09); m.blob(500, [-2.6, 2.4, 0], 0.2, BLUE, 0.1, 0.1);
     } },
-  { id: 'cena', name: 'Centaurus A', catalog: 'NGC 5128', kind: 'ellittica attraversata da una fascia di polvere', where: 'Centauro', ra: 201.3651, dec: -43.0191, dist: 11e6, size: 60000, tilt: 75, span: 16, unit: 1.3, pic: 'heic1110a', credit: 'NASA, ESA, the Hubble Heritage (STScI/AURA)-ESA/Hubble Collaboration; R. O’Connell (University of Virginia), WFC3 Scientific Oversight Committee', shows: 'la fascia di polvere al centro, vista da vicino',
+  { id: 'cena', name: 'Centaurus A', catalog: 'NGC 5128', kind: 'ellittica attraversata da una fascia di polvere', where: 'Centauro', ra: 201.3651, dec: -43.0191, dist: 12e6, size: 60000, tilt: 75, span: 16, unit: 1.3, pic: 'heic1110a', credit: 'NASA, ESA, the Hubble Heritage (STScI/AURA)-ESA/Hubble Collaboration; R. O’Connell (University of Virginia), WFC3 Scientific Oversight Committee', shows: 'la fascia di polvere al centro, vista da vicino',
     about: "Una galassia ellittica che ha inglobato una spirale: ne resta la fascia di polvere deformata, piena di stelle appena nate. È la galassia attiva più vicina: dal buco nero centrale partono getti visibili in onde radio e raggi X, non rappresentati qui.",
     marks: [['Fascia di polvere', [6.5, 0, 0]]],
     make: (m) => {
@@ -96,7 +97,7 @@ export const GALAXIES: Galaxy[] = [
       m.each(600, (r) => { const R = 2 + 5.4 * Math.sqrt(r.u()), f = r.u() * 2 * Math.PI; m.star([R * Math.cos(f), R * Math.sin(f), bend(R, f) + 0.14 * r.g()], PINK, 0.5, 0.08); });
       m.globulars(300, 20);
     } },
-  { id: 'm101', name: 'Girandola', catalog: 'M101', kind: 'spirale vista di faccia', where: 'Orsa Maggiore', ra: 210.8024, dec: 54.3488, dist: 23e6, size: 170000, tilt: 18, span: 28, pic: 'heic0602a', credit: 'ESA e NASA; K. D. Kuntz (GSFC), F. Bresolin (University of Hawaii), J. Trauger (JPL), J. Mould (NOAO), Y.-H. Chu (University of Illinois)', shows: "l'intera galassia",
+  { id: 'm101', name: 'Girandola', catalog: 'M101', kind: 'spirale vista di faccia', where: 'Orsa Maggiore', ra: 210.8024, dec: 54.3488, dist: 22.7e6, size: 170000, tilt: 18, span: 28, pic: 'heic0602a', credit: 'ESA e NASA; K. D. Kuntz (GSFC), F. Bresolin (University of Hawaii), J. Trauger (JPL), J. Mould (NOAO), Y.-H. Chu (University of Illinois)', shows: "l'intera galassia",
     about: "Quasi il doppio della Via Lattea e vista quasi esattamente di faccia. I bracci sono asimmetrici, più lunghi da un lato: l'effetto di incontri ravvicinati con le galassie compagne. Nei bracci esterni brillano enormi nubi di idrogeno.",
     marks: [],
     make: (m) => {
@@ -114,7 +115,7 @@ export const GALAXIES: Galaxy[] = [
       m.frame({ at: [8.7, 10.3, -2.5], rx: 0.5, rz: 0.9 }, () => { m.spheroid(16000, 0.55, 5, 0.6, GOLD, 0.05, 0.16); });
       m.each(1500, (r) => { const t = r.u(); m.dark([7.2 + 2.6 * t + 0.25 * r.g(), 8.6 + 2.2 * t + 0.25 * r.g(), -1.2 + 0.2 * r.g()], 0.13, 0.22); });
     } },
-  { id: 'm104', name: 'Sombrero', catalog: 'M104', kind: 'spirale vista quasi di taglio', where: 'Vergine', ra: 189.9976, dec: -11.6231, dist: 30e6, size: 50000, tilt: 84, span: 11, unit: 1, pic: 'opo0328a', credit: 'NASA/ESA, The Hubble Heritage Team (STScI/AURA)', shows: "l'intera galassia",
+  { id: 'm104', name: 'Sombrero', catalog: 'M104', kind: 'spirale vista quasi di taglio', where: 'Vergine', ra: 189.9976, dec: -11.6231, dist: 31.1e6, size: 50000, tilt: 84, span: 11, unit: 1, pic: 'opo0328a', credit: 'NASA/ESA, The Hubble Heritage Team (STScI/AURA)', shows: "l'intera galassia",
     about: "Un rigonfiamento centrale enorme e luminoso, tagliato da un anello scuro di polvere: visto quasi di taglio ricorda un cappello a tesa larga. Ha circa 2000 ammassi globulari, una decina di volte quelli della Via Lattea.",
     marks: [['Anello di polvere', [0, -7, 0]]],
     make: (m) => {
@@ -171,6 +172,29 @@ export const LOCAL = 4e6;
 /** Nomi sulla mappa, in kpc: la Via Lattea al centro, le altre dove stanno davvero. */
 export const MAP_MARKS: Mark[] = [{ id: 'map:via', name: 'Via Lattea', at: [0, 0, 0], rank: 0, from: 0, to: 1e12, go: 'via' }, ...GALAXIES.map((g, i): Mark => { const p = mapPlace(g); return { id: `map:${g.id}`, name: g.name, at: [p[0] / KPC, p[1] / KPC, p[2] / KPC], rank: 2 + i, from: 0, to: g.dist < LOCAL ? 6e7 : 1e12, go: g.id, below: true }; }),
   ...[2.5, 10, 25, 50, 75].map((R, i): Mark => ({ id: `map:r${i}`, name: `${String(R).replace('.', ',')} milioni di anni luce`, at: [(Math.cos(250 * RAD) * R * 1e6) / KPC, (Math.sin(250 * RAD) * R * 1e6) / KPC, 0], rank: 30 + i, from: R * 1.2e6, to: R * 1.6e7 }))];
+/** Catalogo delle galassie vicine: Local Volume Database (Pace 2025, CC0). Da qui vengono anche le distanze di Andromeda, Triangolo, Centaurus A, Girandola e Sombrero. */
+export const CATALOG = { source: catalog.fonte, url: catalog.indirizzo, version: catalog.versione, date: catalog.estratte };
+const MODELLED = new Set(['m_031', 'm_033', 'ngc_5128', 'm_101', 'ngc_4594']);
+export interface Neighbor { key: string; name: string; /** posizione in anni luce, coordinate galattiche */ at: Vec3; dist: number; /** magnitudine apparente */ mag: number | null; ref: string }
+/** Galassie luminose entro circa 40 milioni di anni luce, oltre alle nove ricostruite. */
+export const NEIGHBORS: Neighbor[] = (catalog.grandi as [string, string, number, number, number, number | null, string, string][]).filter((g) => !MODELLED.has(g[0]) && g[4] > 1).map(([key, name, ra, dec, mly, mag, ref]) => ({ key, name, at: mapPlace({ ra, dec, dist: mly * 1e6 }), dist: mly * 1e6, mag, ref })).sort((a, b) => (a.mag ?? 99) - (b.mag ?? 99));
+export interface Dwarf { name: string; host: string; at: Vec3; dist: number; /** magnitudine assoluta */ mv: number | null }
+/** Galassie nane con una distanza misurata: ogni punto della mappa e' una galassia vera. */
+export const DWARFS: Dwarf[] = (catalog.nane as [string, string, number, number, number, number | null, string][]).map(([name, host, ra, dec, mly, mv]) => ({ name, host, at: mapPlace({ ra, dec, dist: mly * 1e6 }), dist: mly * 1e6, mv }));
+/** Ammassi di galassie: centro, distanza e raggio (anni luce), numero di galassie note. I punti disegnati sono indicativi, non galassie catalogate. */
+export const CLUSTERS = [
+  { id: 'vergine', name: 'Ammasso della Vergine', ra: 187.71, dec: 12.39, dist: 53.8e6, radius: 7.2e6, members: 1300, dots: 420, ref: 'Mei et al. 2007' },
+  { id: 'fornace', name: 'Ammasso della Fornace', ra: 54.62, dec: -35.45, dist: 65.2e6, radius: 2.3e6, members: 58, dots: 58, ref: 'Blakeslee et al. 2009' }
+].map((c) => ({ ...c, at: mapPlace(c) }));
+/** Punti indicativi di un ammasso: densi al centro, radi ai bordi, sempre gli stessi. */
+export function clusterDots(c: (typeof CLUSTERS)[number]): Vec3[] { const r = rng(c.dist / 1e5), out: Vec3[] = []; while (out.length < c.dots) { const v: Vec3 = [r.g(), r.g(), r.g()], k = (c.radius / 2.2); if (Math.hypot(...v) < 2.2) out.push([c.at[0] + v[0] * k, c.at[1] + v[1] * k, c.at[2] + v[2] * k]); } return out; }
+const kpc = (p: Vec3): Vec3 => [p[0] / KPC, p[1] / KPC, p[2] / KPC];
+/** Nomi in piu' sulla mappa: galassie luminose (le piu' brillanti hanno la precedenza), nane del Gruppo Locale, ammassi. Un clic centra la mappa su quel punto. */
+export const EXTRA_MARKS: Mark[] = [
+  ...NEIGHBORS.map((g, i): Mark => ({ id: `map:n:${g.key}`, name: g.name, at: kpc(g.at), rank: 60 + i, from: 0, to: g.dist * 14, go: '@', below: true })),
+  ...DWARFS.filter((d) => d.dist < 5e6 && (d.mv ?? 0) <= -11.5).map((d, i): Mark => ({ id: `map:d:${d.name}`, name: d.name, at: kpc(d.at), rank: 140 + i, from: 0, to: 2.6e7, go: '@', below: true }))
+];
+export const CLUSTER_MARKS: Mark[] = CLUSTERS.map((c, i): Mark => ({ id: `map:c:${c.id}`, name: c.name, at: kpc([c.at[0], c.at[1], c.at[2] + c.radius * 0.9]), rank: 40 + i, from: 0, to: 1e12, go: '@' }));
 /** Cerchi di riferimento sul piano della Via Lattea, in milioni di anni luce. */
 export const MAP_RINGS = [2.5, 10, 25, 50, 75];
 /** Piccolo modello per la mappa: pochi punti, gia' orientato, in anni luce attorno al proprio centro. */

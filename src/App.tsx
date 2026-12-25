@@ -17,7 +17,7 @@ import { Tip } from './ui/Tip';
 import type { Vec3 } from './engine/math';
 
 // Le viste a tutto schermo si scaricano solo quando si aprono: l'avvio resta leggero.
-const Compare = lazy(() => import('./ui/Compare').then((m) => ({ default: m.Compare }))), Sky = lazy(() => import('./ui/Sky').then((m) => ({ default: m.Sky }))), Galaxies = lazy(() => import('./ui/Galaxies').then((m) => ({ default: m.Galaxies })));
+const Compare = lazy(() => import('./ui/Compare').then((m) => ({ default: m.Compare }))), Sky = lazy(() => import('./ui/Sky').then((m) => ({ default: m.Sky }))), Galaxies = lazy(() => import('./ui/Galaxies').then((m) => ({ default: m.Galaxies }))), Trips = lazy(() => import('./ui/Trips').then((m) => ({ default: m.Trips }))), EclipseMap = lazy(() => import('./ui/EclipseMap').then((m) => ({ default: m.EclipseMap })));
 
 const two = (n: number) => String(n).padStart(2, '0');
 const localInput = (jd: number) => { const d = new Date(toMs(jd)); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`; };
@@ -45,7 +45,7 @@ export function App() {
 function Controls({ space }: { space: Space }) {
   useSyncExternalStore(space.subscribe, space.getVersion);
   const wide = matchMedia('(min-width: 1000px)').matches;
-  const [left, setLeft] = useState<'corpi' | 'eventi' | null>(wide ? 'corpi' : null), setList = (v: boolean) => setLeft(v ? 'corpi' : null), [over, setOver] = useState<'confronto' | 'cielo' | 'galassie' | null>(null), [entry, setEntry] = useState<Vec3 | null>(null), [place, setPlaceState] = useState<Place>(() => loadPlace(PLACES[0])), [show, setShow] = useState(false), [help, setHelp] = useState(false), [card, setCard] = useState(true), [data, setData] = useState(wide), [editing, setEditing] = useState<string | null>(null);
+  const [left, setLeft] = useState<'corpi' | 'eventi' | null>(wide ? 'corpi' : null), setList = (v: boolean) => setLeft(v ? 'corpi' : null), [over, setOver] = useState<'confronto' | 'cielo' | 'galassie' | 'viaggi' | 'eclisse' | null>(null), [pathJd, setPathJd] = useState(0), [entry, setEntry] = useState<Vec3 | null>(null), [place, setPlaceState] = useState<Place>(() => loadPlace(PLACES[0])), [show, setShow] = useState(false), [help, setHelp] = useState(false), [card, setCard] = useState(true), [data, setData] = useState(wide), [editing, setEditing] = useState<string | null>(null);
   const prefs = space.prefs, set = (p: Partial<Prefs>) => { const v = { ...prefs, ...p }; save(v); space.setPrefs(v); };
   const setPlace = (p: Place) => { savePlace(p); setPlaceState(p); };
   useEffect(() => { space.hold = over !== null; return () => { space.hold = false; }; }, [over, space]);
@@ -53,7 +53,7 @@ function Controls({ space }: { space: Space }) {
   const openSky = (jd?: number) => { if (jd !== undefined) { space.setJd(jd); space.setSpeed(2); } else if (space.speed > 2) space.setSpeed(2); if (!space.playing) space.toggle(); setOver('cielo'); };
   const [q, setQ] = useState(''), [seek, setSeek] = useState(0), [openBodies, setOpenBodies] = useState<string | null>(null), [openEvents, setOpenEvents] = useState<string | null>(null), [base, setBase] = useState(() => toJd(Date.now()));
   const words = useMemo(() => plain(q).split(/\s+/).filter(Boolean), [q]), need = left === 'eventi' || words.length > 0;
-  const sections = useMemo(() => (need ? eventSections(space, place, base, (jd) => openSky(jd), (s, peak) => { const v = { ...space.prefs, shower: s.id }; save(v); space.setPrefs(v); showerFromAbove(space, peak); setShow(false); }) : []), [need, space, place, base]); // eslint-disable-line
+  const sections = useMemo(() => (need ? eventSections(space, place, base, (jd) => openSky(jd), (s, peak) => { const v = { ...space.prefs, shower: s.id }; save(v); space.setPrefs(v); showerFromAbove(space, peak); setShow(false); }, (jd) => { setPathJd(jd); setOver('eclisse'); }, () => setOver('viaggi')) : []), [need, space, place, base]); // eslint-disable-line
   /** Ricerca unica: prima i nomi che iniziano come il testo scritto, poi gli eventi, poi le corrispondenze parziali. */
   const hits = useMemo(() => {
     if (!words.length) return []; const s = words.join(' '), l: { r: Row; at: number }[] = [], close = (go: () => void) => () => { go(); if (!wide) setLeft(null); };
@@ -175,6 +175,8 @@ function Controls({ space }: { space: Space }) {
       {over === 'confronto' && <Compare onClose={() => setOver(null)} onGo={(id) => { setOver(null); space.go(id); }} />}
       {over === 'cielo' && <Sky space={space} place={place} onPlace={setPlace} onClose={() => setOver(null)} />}
       {over === 'galassie' && <Galaxies entry={entry} onClose={() => setOver(null)} onSolar={() => { setOver(null); space.overview(); }} />}
+      {over === 'viaggi' && <Trips space={space} onClose={() => setOver(null)} />}
+      {over === 'eclisse' && <EclipseMap start={pathJd} place={place} onPlace={setPlace} onClose={() => setOver(null)} onSee={(jd) => { setOver(null); const m = space.direction('earth', 'm:301', jd); space.show(jd - 0.045, 'earth', 26000, [m[0], m[1], m[2] + 0.12], 2); }} />}
       </Suspense>
       {toast && <p className="toast" role="status">{toast}</p>}
       {help && <Help onClose={() => setHelp(false)} />}
