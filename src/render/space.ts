@@ -16,7 +16,7 @@ import { GROUPS, Satellites, VALID_DAYS, satOffset, type Sat } from '../engine/s
 import { JD_MAX, JD_MIN, clampJd, tdb, toJd } from '../engine/time';
 import type { Prefs } from '../storage';
 import { craftFor, craftSize } from './craft';
-import { ASTEROID_LOOK, ASTEROID_MAPS, DEFAULT_MOON, IMAGINED, MAPPED, MOON_LOOKS, PARTIAL, PLUTO } from './looks';
+import { ASTEROID_LOOK, ASTEROID_MAPS, DEFAULT_MOON, IMAGINED, MAPPED, MOON_LOOKS, PARTIAL, PLUTO, webp } from './looks';
 import { nearestOnLine, type LineHit, type View } from './pick';
 import { bodyMaterial, dotsMaterial, haloMaterial, ringMaterial, starsMaterial } from './shaders';
 
@@ -114,7 +114,7 @@ export class Space {
   }
   private tex(name: string): THREE.Texture {
     let t = this.textures.get(name);
-    if (!t) { t = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}textures/${name}`); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; this.textures.set(name, t); }
+    if (!t) { t = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}textures/${webp(name)}`); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; this.textures.set(name, t); }
     return t;
   }
 

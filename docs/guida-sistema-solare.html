@@ -32,7 +32,7 @@
 <body>
 <main>
 <h1>Sistema solare</h1>
-<p class="sub">Guida del progetto: sistema solare in 3D con proporzioni reali, React + TypeScript + Vite + Three.js, PWA. Versione 1.8 del 25 dicembre 2026.</p>
+<p class="sub">Guida del progetto: sistema solare in 3D con proporzioni reali, React + TypeScript + Vite + Three.js, PWA. Versione 1.9 del 25 dicembre 2026.</p>
 
 <h2>1. Sintesi</h2>
 <p>L'app calcola dove si trovano Sole, pianeti, 460 lune, comete, asteroidi, satelliti artificiali e sonde alla data scelta e li mostra in 3D nella stessa scala, dai 109 metri della ISS alle decine di miliardi di chilometri dell'orbita di Plutone. La base tecnica è quella di Cube-Rubik. Le posizioni vengono da dati JPL e CelesTrak e sono confrontate con JPL Horizons nei test.</p>
@@ -271,12 +271,52 @@
 </ul>
 <p>Da M87 un pulsante porta al suo buco nero, quello della fotografia del 2019.</p>
 
-<h2>11. Il nodo delle proporzioni</h2>
+<h2>11. Le novità della versione 1.9</h2>
+<h3>Puntare il telefono verso il cielo</h3>
+<p>In «Cielo» il pulsante «Punta il cielo» sostituisce la mappa con la porzione di cielo nella direzione in cui guarda il telefono: stelle, costellazioni, Sole, Luna, pianeti, ISS, sonde e galassie. Senza sensori (sul computer) si trascina.</p>
+<figure><img src="img/puntamento.jpg" alt="Il cielo nella direzione del telefono, con mirino, altezza e direzione"><figcaption>Il mirino indica il centro; in alto altezza e direzione. «Trova» disegna una freccia verso l'oggetto cercato.</figcaption></figure>
+<table><thead><tr><th>Elemento</th><th>Come funziona</th></tr></thead><tbody>
+<tr><td>Orientamento</td><td>eventi <code>deviceorientationabsolute</code> (Android) e <code>deviceorientation</code> con <code>webkitCompassHeading</code> (iPhone)</td></tr>
+<tr><td>Permesso</td><td>su iPhone va concesso al primo tocco del pulsante; serve una pagina HTTPS, come GitHub Pages</td></tr>
+<tr><td>Posizione</td><td>il luogo scelto in «Cielo»; «Dove sono» usa la geolocalizzazione, che c'era già</td></tr>
+<tr><td>Bussola</td><td>trascinando di lato si corregge la direzione; se il telefono non dà il nord, si allinea così</td></tr>
+<tr><td>Ingrandimento</td><td>due dita o rotella, da 20° a 100° di campo</td></tr>
+</tbody></table>
+<p>Dagli angoli del sensore si ricava la direzione del retro del telefono, in un riferimento con x a est, y a nord e z in alto:</p>
+<pre><code><span class="cm">// alpha, beta, gamma: angoli del sensore (specifica W3C)</span>
+<span class="va">avanti</span> = [-(<span class="va">cG</span>*<span class="va">sA</span>*<span class="va">sB</span> + <span class="va">cA</span>*<span class="va">sG</span>), -(<span class="va">sA</span>*<span class="va">sG</span> - <span class="va">cA</span>*<span class="va">cG</span>*<span class="va">sB</span>), -<span class="va">cB</span>*<span class="va">cG</span>];</code></pre>
+<p>La proiezione è quella di un obiettivo senza distorsione: l'orizzonte resta una retta. I test controllano i casi noti: telefono sul tavolo, in piedi verso nord, est, sud e ovest, inclinato verso lo zenit, schermo ruotato.</p>
+<div class="warn"><span class="label">Non verificato</span> Il puntamento è provato solo con sensori simulati. Su un telefono vero restano da controllare il verso della rotazione a schermo orizzontale e la bussola, che vicino a metalli o magneti sbaglia anche di 10-20 gradi. Sonde e galassie sono segnate dove stanno, ma a occhio nudo non si vedono (tranne Andromeda sotto un cielo buio).</div>
+<h3>Caricamento più leggero</h3>
+<p>Le mappe dei corpi e i riquadri del rilievo si caricavano già solo quando servono: all'avvio non ne viene scaricato nessuno. Le misure, fatte sul sito pubblicato e sulla build:</p>
+<table><thead><tr><th>Voce</th><th>Prima</th><th>Ora</th></tr></thead><tbody>
+<tr><td>Codice scaricato all'avvio (compresso)</td><td>509 KB in un file</td><td>479 KB in quattro file</td></tr>
+<tr><td>Parte da riscaricare dopo un aggiornamento dei soli dati</td><td>509 KB</td><td>201 KB</td></tr>
+<tr><td>Mappe dei corpi (su richiesta, poi salvate per l'uso offline)</td><td>4,7 MB in JPEG</td><td>3,5 MB in WebP</td></tr>
+<tr><td>Rilievo della Luna (su richiesta, solo ingrandendo)</td><td>28 MB</td><td>invariato</td></tr>
+</tbody></table>
+<ul>
+<li><strong>Viste a tutto schermo</strong> (Confronto, Cielo, Galassie): si scaricano alla prima apertura.</li>
+<li><strong>Librerie separate dai dati</strong>: Three.js e le altre librerie stanno in file che cambiano di rado e restano nella memoria del browser.</li>
+<li><strong>WebP</strong>: qualità 84. Nel codice i nomi restano <code>.jpg</code>; la funzione <code>webp()</code> li traduce.</li>
+</ul>
+<p>KTX2 non è stato adottato: richiede un decodificatore aggiuntivo di alcune centinaia di KB, più di quanto farebbe risparmiare su mappe di questa dimensione.</p>
+<h3>Dati aggiornati da soli</h3>
+<p>Le API del JPL (SBDB, CAD, Horizons) non rispondono alle richieste fatte dal browser di un altro sito: la prova dal sito pubblicato è fallita per tutte e tre, mentre CelesTrak risponde. Per questo l'aggiornamento è affidato a GitHub.</p>
+<table><thead><tr><th>Dato</th><th>Fonte</th><th>Aggiornamento</th></tr></thead><tbody>
+<tr><td>Satelliti artificiali</td><td>CelesTrak</td><td>dall'app, a ogni avvio (c'era già)</td></tr>
+<tr><td>Comete e passaggi di asteroidi</td><td>NASA/JPL</td><td>flusso <code>dati.yml</code>, ogni lunedì</td></tr>
+<tr><td>Rotte delle sonde</td><td>JPL Horizons</td><td>nel progetto, valide fino al 2029: nessun aggiornamento automatico</td></tr>
+</tbody></table>
+<p>Il flusso esegue <code>npm run dati</code>, poi controlli, test e build. Solo se passano salva i dati con un commit e ripubblica il sito.</p>
+<div class="warn"><span class="label">Attenzione</span> Da ora il repository riceve commit anche da GitHub. Prima di lavorare in locale: <code>git pull --rebase</code>, altrimenti il push viene rifiutato. Il flusso non è stato eseguito: va provato una volta a mano dalla scheda Actions («Dati», «Run workflow»).</div>
+
+<h2>12. Il nodo delle proporzioni</h2>
 <p>In scala vera il sistema solare è quasi vuoto. Se il Sole fosse un pallone di 22 cm, la Terra sarebbe una sferetta di 2 mm a circa 24 metri. Una vista che comprenda entrambi non può mostrare la Terra: sarebbe molto più piccola di un pixel.</p>
 <p>Le app didattiche di solito gonfiano i pianeti e accorciano le distanze, e così perdono le proporzioni. Qui la scala resta vera e a cambiare è il segnale: un puntino di dimensione fissa indica il corpo da lontano e sparisce quando la sfera reale diventa più grande.</p>
 <div class="warn"><span class="label">Ingrandimento</span> Con × 10 e × 50 crescono della stessa misura tutti i corpi e le orbite delle lune attorno al loro pianeta. I rapporti fra i corpi restano reali, le distanze dal Sole pure; non resta reale il rapporto fra dimensioni e distanze dal Sole. Le lune più lontane si nascondono, perché finirebbero fra le orbite di altri pianeti.</div>
 
-<h2>12. Avvio</h2>
+<h2>13. Avvio</h2>
 <h3>Sul PC</h3>
 <p>Doppio clic su <code>Sistema-Solare.bat</code>. La prima volta installa le dipendenze (serve la rete), poi compila e apre <code>http://localhost:4176</code>. Da terminale:</p>
 <pre><code><span class="kw">cd</span> C:\dev\sistema-solare
@@ -284,13 +324,13 @@
 <span class="kw">npm</span> run dev        <span class="cm"># sviluppo, porta 5176</span>
 <span class="kw">npm</span> run build      <span class="cm"># build in dist/</span>
 <span class="kw">npm</span> run preview    <span class="cm"># prova della build, porta 4176</span>
-<span class="kw">npm</span> test           <span class="cm"># 212 test</span>
+<span class="kw">npm</span> test           <span class="cm"># 222 test</span>
 <span class="kw">npm</span> run dati       <span class="cm"># riscarica comete, passaggi di asteroidi e satelliti</span></code></pre>
 <p>Le porte sono diverse da quelle di Cube-Rubik (5175 e 4175): le due app possono restare aperte insieme.</p>
 <h3>Sull'iPhone</h3>
-<p>Serve la pubblicazione su GitHub Pages (sezione 17). Poi: Safari, Condividi, Aggiungi alla schermata Home.</p>
+<p>Serve la pubblicazione su GitHub Pages (sezione 18). Poi: Safari, Condividi, Aggiungi alla schermata Home.</p>
 
-<h2>13. Comandi</h2>
+<h2>14. Comandi</h2>
 <table>
 <thead><tr><th>Azione</th><th>Mouse o dito</th><th>Tastiera</th></tr></thead>
 <tbody>
@@ -305,7 +345,7 @@
 <p>Avvicinandosi a un corpo il tempo rallenta da solo: a un giorno al secondo la Terra farebbe un giro ogni secondo. I corpi che farebbero più di un quinto di giro per fotogramma vengono nascosti, altrimenti sembrerebbero saltare a caso.</p>
 <figure><img src="img/terra.jpg" alt="La Terra con i satelliti artificiali"><figcaption>La Terra il 22 dicembre 2026 alle 17:13: il Sole è sopra il Sud America, in Africa è sera.</figcaption></figure>
 
-<h2>14. Come si calcolano le posizioni</h2>
+<h2>15. Come si calcolano le posizioni</h2>
 <h3>Pianeti</h3>
 <p>Sei numeri descrivono un'orbita: semiasse, eccentricità, inclinazione, nodo, perielio e punto di partenza. JPL li pubblica con la loro variazione per secolo, validi dal 1800 al 2050. Dal tempo si ricava l'anomalia media M, poi l'anomalia eccentrica E risolvendo l'equazione di Keplero con il metodo di Newton:</p>
 <pre><code><span class="cm">// M = E - e · sin E, risolta per E</span>
@@ -340,7 +380,7 @@
 </table>
 <div class="warn"><span class="label">Limite</span> Fuori dal periodo 2024-2030 cresce lo scarto delle lune, escluse la Luna e le quattro galileiane. Gli altri asteroidi seguono un'orbita ellittica fissa: dopo qualche anno la posizione è indicativa. Per osservare un'eclissi vanno usate le previsioni ufficiali e un filtro solare certificato.</div>
 
-<h2>15. Come si disegna una scala così ampia</h2>
+<h2>16. Come si disegna una scala così ampia</h2>
 <ul>
 <li><b>Camera all'origine.</b> Le posizioni sono in chilometri a doppia precisione; prima di passarle alla scheda grafica si sottrae la posizione della camera. Senza questo passaggio la ISS, a 150 milioni di km dal Sole, tremerebbe di chilometri.</li>
 <li><b>Profondità logaritmica.</b> Permette di avere nella stessa scena un pannello solare a 100 metri e Nettuno a 4,5 miliardi di km.</li>
@@ -350,7 +390,7 @@
 <figure><img src="img/saturno.jpg" alt="Saturno con gli anelli"><figcaption>A dicembre 2026 il Sole illumina la faccia sud degli anelli: la camera si mette da quel lato.</figcaption></figure>
 <figure><img src="img/iss.jpg" alt="La ISS"><figcaption>La ISS in scala reale, orientata secondo il verso del moto.</figcaption></figure>
 
-<h2>16. Aggiornare i dati</h2>
+<h2>17. Aggiornare i dati</h2>
 <table>
 <thead><tr><th>Dati</th><th>Come si aggiornano</th><th>Perché</th></tr></thead>
 <tbody>
@@ -363,21 +403,21 @@
 </table>
 <p>Per le comete basta un aggiornamento ogni qualche mese, o quando se ne scopre una interessante. CelesTrak chiede di non riscaricare lo stesso gruppo più di una volta ogni due ore: l'app rispetta il limite, il comando va usato con lo stesso criterio.</p>
 
-<h2>17. PWA e GitHub Pages</h2>
+<h2>18. PWA e GitHub Pages</h2>
 <p>Dopo la prima apertura l'app funziona senza rete, texture comprese (circa 6 MB in tutto). Per pubblicarla:</p>
 <ol>
 <li>Il repository <code>Auticad/sistema-solare</code> esiste già. Inviare la versione nuova:
 <pre><code><span class="kw">cd</span> C:\dev\sistema-solare
 <span class="kw">npm</span> install
 <span class="kw">git</span> add .
-<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Sistema solare 1.8"</span>
+<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Sistema solare 1.9"</span>
 <span class="kw">git</span> push</code></pre></li>
 <li>In Settings, Pages, la sorgente deve essere GitHub Actions.</li>
 </ol>
 <p>Se il repository ha un altro nome, va cambiata la base in <code>vite.config.ts</code>. A ogni nuova versione si aumenta il numero di <code>CACHE</code> in <code>public/sw.js</code>.</p>
 <div class="warn"><span class="label">Licenze</span> Le mappe dei pianeti sono di Solar System Scope e molte di quelle delle lune degli autori di Stellarium, CC BY 4.0; quella di Callisto è CC BY-SA. La citazione nel README, in CREDITI.md e nell'aiuto dell'app deve restare.</div>
 
-<h2>18. Struttura del codice</h2>
+<h2>19. Struttura del codice</h2>
 <table>
 <thead><tr><th>Cartella</th><th>Contenuto</th></tr></thead>
 <tbody>
@@ -390,10 +430,10 @@
 </tbody>
 </table>
 
-<h2>19. Verifiche eseguite</h2>
+<h2>20. Verifiche eseguite</h2>
 <ul>
-<li>212 test, in gran parte confronti con le posizioni di Horizons salvate in <code>tests/horizons.json</code>.</li>
-<li>122 prove nel browser: galassie vicine, mappa, Via Lattea, buchi neri, rilievo, superfici, traiettorie, menu, ricerca, sonde, sciami, eclissi, Apophis, Perseidi, cielo, confronto, tempo, scelta dei corpi, ricerca, trascinamento, zoom, ingrandimento, preferenze, salto di data, uso senza rete, telefono in verticale e in orizzontale.</li>
+<li>222 test, in gran parte confronti con le posizioni di Horizons salvate in <code>tests/horizons.json</code>.</li>
+<li>128 prove nel browser: puntamento del cielo, galassie vicine, mappa, Via Lattea, buchi neri, rilievo, superfici, traiettorie, menu, ricerca, sonde, sciami, eclissi, Apophis, Perseidi, cielo, confronto, tempo, scelta dei corpi, ricerca, trascinamento, zoom, ingrandimento, preferenze, salto di data, uso senza rete, telefono in verticale e in orizzontale.</li>
 <li>Il punto sorvolato dalla ISS coincide con quello calcolato da <code>satellite.js</code>; a mezzogiorno UTC il Sole è sul meridiano di Greenwich.</li>
 <li>L'eclissi del 2 agosto 2027 ha il massimo alle 10:06 UTC a 25,5 N 33,2 E.</li>
 <li>Voyager 1 a un giorno luce dalla Terra il 18 novembre 2026 alle 10:16:07 UTC, come comunicato da NASA: scarto sotto un secondo luce.</li>
@@ -402,14 +442,13 @@
 </ul>
 <div class="warn"><span class="label">Non verificato</span> La fluidità su una scheda grafica reale e su iPhone, e la posizione del dispositivo su un telefono vero. La parte nuova di <code>npm run dati</code>, i passaggi degli asteroidi, è provata solo sulla risposta JPL già scaricata.</div>
 
-<h2>20. Possibili passi successivi</h2>
+<h2>21. Possibili passi successivi</h2>
 <table>
 <thead><tr><th>Miglioramento</th><th>Che cosa aggiunge</th><th>Impegno</th></tr></thead>
 <tbody>
 <tr><td>Altre galassie e ammassi</td><td>Le galassie del Gruppo Locale e l'ammasso della Vergine sulla mappa, con distanze da un catalogo.</td><td>medio</td></tr>
 <tr><td>Quando partire per Marte</td><td>Le finestre di lancio e la rotta di trasferimento fra due pianeti scelti, con lo stesso calcolo usato per le sonde.</td><td>medio</td></tr>
 <tr><td>Percorso delle eclissi</td><td>La fascia di totalità disegnata sulla Terra e gli orari di inizio e fine per la città scelta.</td><td>medio</td></tr>
-<tr><td>Aggiornamento automatico</td><td>Un flusso GitHub Actions settimanale che riscarica le comete e ripubblica il sito.</td><td>basso</td></tr>
 </tbody>
 </table>
 </main>

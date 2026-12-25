@@ -21,7 +21,7 @@ async def land(p):
     await p.wait_for_function(f'() => !{S}.fly', timeout=60000); await p.wait_for_timeout(400)
 
 # le mappe delle superfici arrivano da NASA e USGS: qui le sostituisce un'immagine locale, cosi' le prove valgono anche senza rete
-TILE = (Path(__file__).parent.parent / 'public/textures/lune/501.jpg').read_bytes(); tiles = []
+TILE = (Path(__file__).parent / 'riquadro.jpg').read_bytes(); tiles = []
 async def fake(r): tiles.append(r.request.url); await r.fulfill(body=TILE, content_type='image/jpeg', headers={'Access-Control-Allow-Origin': '*'})
 
 # altezze di Marte: un riquadro LERC tutto a 3000 metri
@@ -155,6 +155,17 @@ async def main():
         await p.evaluate(f"{S}.go('jupiter')"); await land(p); g = await p.evaluate(G); check('superficie: Giove non ha riquadri, la luce torna quella del Sole', not g['near'] and not g['full'] and await p.locator('.ground').count() == 0)
         await c.unroute(re.compile(r'trek\.nasa\.gov|gibs\.earthdata|planetarymaps\.usgs')); await c.route(re.compile(r'trek\.nasa\.gov'), lambda r: r.abort()); await p.evaluate(f"{S}.go('mars')"); await land(p); await p.locator('.ground select').select_option(index=2); await p.wait_for_selector('.toast:has-text("dettaglio")', timeout=60000); check('superficie: se le mappe non arrivano lo dice, e resta quella di base', True); await c.close()
 
+        # puntamento del cielo: a mano, poi con i sensori simulati
+        c, p = await open_page(b, errors, viewport={'width': 1000, 'height': 700}); await p.evaluate("window.spazio.setJd(Date.UTC(2026,11,25,20,30)/86400000+2440587.5); window.spazio.setSpeed(0)")
+        await p.get_by_role('button', name='Cielo', exact=True).click(); await p.get_by_role('button', name='Punta il cielo').click(); await p.wait_for_function('window.punta'); await p.wait_for_timeout(500); s = await p.evaluate('window.punta')
+        check('puntamento: si apre guardando a sud, con pianeti, sonde e galassie', s['sensori'] is False and abs(s['az'] - 180) < 1 and abs(s['alt'] - 25) < 1 and s['oggetti'] > 25 and 'Altezza +25°' in await p.locator('.aimread').inner_text(), str(s)[:160])
+        bb = await p.locator('canvas.aim').bounding_box(); mx, my = bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2; await p.mouse.move(mx, my); await p.mouse.down(); await p.mouse.move(mx + 150, my + 60, steps=6); await p.mouse.up(); await p.wait_for_timeout(300); s2 = await p.evaluate('window.punta')
+        check('puntamento: trascinando ci si guarda attorno', s2['az'] < 172 and s2['alt'] > 28, str((s2['az'], s2['alt'])))
+        for k in range(14): await p.evaluate("window.dispatchEvent(new DeviceOrientationEvent('deviceorientationabsolute', {alpha: 270, beta: 135, gamma: 0, absolute: true}))"); await p.wait_for_timeout(50)
+        await p.wait_for_timeout(600); s3 = await p.evaluate('window.punta'); check('puntamento: con i sensori il telefono rivolto a est e inclinato di 45 gradi guarda lì', s3['sensori'] and abs(s3['az'] - 90) < 2 and abs(s3['alt'] - 45) < 2 and await p.locator('.aimbar').get_by_role('button', name='Sensori').get_attribute('aria-pressed') == 'true', str((s3['az'], s3['alt'], s3['sensori'])))
+        await p.locator('.aimbar select').select_option('Luna'); await p.wait_for_timeout(300); s4 = await p.evaluate('window.punta'); check('puntamento: «Trova» indica verso dove girare', s4['indizio'].startswith('Luna:') and 'Luna' in await p.locator('.aimread').inner_text(), s4['indizio'])
+        n0 = s4['oggetti']; await p.locator('.aimbar').get_by_label('Galassie').uncheck(); await p.locator('.aimbar').get_by_label('Sonde').uncheck(); await p.wait_for_timeout(400); n1 = (await p.evaluate('window.punta'))['oggetti']; check('puntamento: sonde e galassie si possono nascondere', n1 <= n0 - 15, f'{n0} -> {n1}')
+        await p.get_by_role('button', name='Punta il cielo').click(); await p.wait_for_timeout(300); check('puntamento: si torna alla mappa del cielo', await p.locator('canvas.aim').count() == 0 and await p.evaluate('window.punta === undefined') and await p.locator('.sky2 .stagebox canvas').is_visible()); await c.close()
         # galassie e buchi neri
         from PIL import Image; import io
         async def lit(p, box): im = Image.open(io.BytesIO(await p.screenshot(type='png'))).convert('L').crop(box); h = im.histogram(); n = im.size[0] * im.size[1]; return sum(h[70:]) / n, sum(i * v for i, v in enumerate(h)) / n

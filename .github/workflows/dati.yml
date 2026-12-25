@@ -1,0 +1,45 @@
+# Aggiornamento automatico dei dati: comete e passaggi di asteroidi (NASA/JPL), satelliti artificiali (CelesTrak).
+# Le API del JPL non si possono chiamare dal browser (non lo consentono ai siti esterni): le chiama questo flusso, una volta a settimana.
+# Se i dati nuovi fanno fallire un controllo, non viene salvato nulla e il sito resta com'è.
+name: Dati
+on:
+  schedule:
+    - cron: '17 4 * * 1' # ogni lunedì alle 04:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: dati
+  cancel-in-progress: false
+
+jobs:
+  aggiorna:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Scarica comete, passaggi di asteroidi e satelliti
+        run: npm run dati
+      - name: Controlla che l'app funzioni con i dati nuovi
+        run: |
+          npm run typecheck
+          npm test
+          npm run build:pages
+      - name: Salva i dati e ripubblica il sito
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- src/data; then echo "Nessuna novità nei dati"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/comete.json src/data/satelliti.json src/data/asteroidi.json
+          git commit -m "Dati aggiornati: $(date -u +%F)"
+          git push
+          gh workflow run pages.yml --ref "${GITHUB_REF_NAME}"

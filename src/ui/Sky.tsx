@@ -7,13 +7,14 @@ import { SHOWERS, zhr } from '../engine/showers';
 import { PLACES, SKY_BODIES, altAz, observer, satAltAz, skyRotation, starAltAz, sunMoon, tonight, visiblePasses, type Pass, type Place } from '../engine/sky';
 import { tdb, toMs } from '../engine/time';
 import type { Space } from '../render/space';
+import { Aim, askSensors, type Grant } from './Aim';
 import { hour, num, shortDay } from './dates';
 
 /** Colori da astro: piu' caldo o piu' freddo secondo l'indice B-V. */
 const tint = (bv: number) => { const k = Math.max(0, Math.min(1, (bv + 0.2) / 1.8)); return `rgb(${Math.round(190 + 65 * Math.min(1, k * 2.2))},${Math.round(212 + 22 * k)},${Math.round(255 - 95 * k)})`; };
 
 export function Sky({ space, place, onPlace, onClose }: { space: Space; place: Place; onPlace: (p: Place) => void; onClose: () => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null), [msg, setMsg] = useState(''), [names, setNames] = useState(true), where = useRef(place), show = useRef(names); where.current = place; show.current = names;
+  const canvas = useRef<HTMLCanvasElement>(null), [msg, setMsg] = useState(''), [aim, setAim] = useState<Grant | null>(null), [names, setNames] = useState(true), where = useRef(place), show = useRef(names); where.current = place; show.current = names;
   const jd = space.jd, night = useMemo(() => tonight(jd, place), [Math.floor(jd * 2), place]); // eslint-disable-line
   const mid = night ? (night.dusk + night.dawn) / 2 : jd, rain = SHOWERS.filter((s) => zhr(s, tdb(mid)) >= 2);
   const iss = space.sats.list.find((s) => s.id === 's:25544'), base = Math.floor(jd * 2) / 2, passes = useMemo<Pass[]>(() => (iss ? visiblePasses(iss, base, 7, place) : []), [iss, base, place]);
@@ -50,7 +51,7 @@ export function Sky({ space, place, onPlace, onClose }: { space: Space; place: P
       // Sole e Luna ingranditi quando i dischi si toccano
       const e = sunMoon(t, p); if (e.alt > -1 && e.covered > 0) { const Q = small ? 38 : 56, k = Q / e.rs / 1.5, a = w - Q * 1.5 - 14, b = Q * 1.5 + 10; x.save(); x.beginPath(); x.arc(a, b, Q * 1.35, 0, 7); x.clip(); x.fillStyle = `rgb(${mix(top, [8, 10, 20], e.covered)})`; x.fillRect(a - 90, b - 90, 180, 180); if (e.covered >= 0.999) { const m = x.createRadialGradient(a, b, e.rs * k * 0.9, a, b, e.rs * k * 2.1); m.addColorStop(0, 'rgba(255,255,245,.95)'); m.addColorStop(1, 'rgba(255,255,245,0)'); x.fillStyle = m; x.fillRect(a - 90, b - 90, 180, 180); } x.fillStyle = '#ffe08a'; x.beginPath(); x.arc(a, b, e.rs * k, 0, 7); x.fill(); x.fillStyle = `rgb(${mix(top, [8, 10, 20], e.covered)})`; x.beginPath(); x.arc(a + e.dx * k, b - e.dy * k, e.rm * k, 0, 7); x.fill(); x.restore(); x.strokeStyle = '#fbdc4c'; x.lineWidth = 1.5; x.beginPath(); x.arc(a, b, Q * 1.35, 0, 7); x.stroke(); x.font = '600 14px Barlow, sans-serif'; x.fillStyle = '#fbdc4c'; x.textAlign = 'center'; x.fillText(`Sole coperto: ${num(e.covered * 100)}%`, a - 8, b + Q * 1.35 + 18); x.textAlign = 'left'; }
     };
-    const loop = (now: number) => { raf = requestAnimationFrame(loop); if (now - last < 45) return; last = now; paint(); }; raf = requestAnimationFrame(loop);
+    const loop = (now: number) => { raf = requestAnimationFrame(loop); if (now - last < 45 || c.hidden) return; last = now; paint(); }; raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, [space]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
@@ -59,10 +60,10 @@ export function Sky({ space, place, onPlace, onClose }: { space: Space; place: P
   const locate = () => { if (!navigator.geolocation) { setMsg('Questo browser non fornisce la posizione.'); return; } setMsg('Attendo la posizione...'); navigator.geolocation.getCurrentPosition((g) => { setMsg(''); onPlace({ name: 'La mia posizione', lat: +g.coords.latitude.toFixed(3), lon: +g.coords.longitude.toFixed(3) }); }, () => setMsg('Posizione non disponibile: scegli una città o scrivi le coordinate.'), { timeout: 10000 }); };
   const coord = (k: 'lat' | 'lon', v: string) => { const n = parseFloat(v.replace(',', '.')); if (Number.isFinite(n) && Math.abs(n) <= (k === 'lat' ? 90 : 180)) onPlace({ ...place, name: 'Luogo scelto', [k]: n }); };
   return (
-    <div className="full sky2" role="dialog" aria-label="Il cielo da casa">
-      <div className="fullbar"><h2>Il cielo da {place.name}</h2><button className="btn" onClick={onClose}>Chiudi</button></div>
+    <div className={`full sky2${aim ? ' aiming' : ''}`} role="dialog" aria-label="Il cielo da casa">
+      <div className="fullbar"><h2>Il cielo da {place.name}</h2><div className="group"><button className="btn" aria-pressed={aim !== null} onClick={async () => { if (aim) setAim(null); else setAim(await askSensors()); }}>Punta il cielo</button><button className="btn" onClick={onClose}>Chiudi</button></div></div>
       <div className="skygrid">
-        <div className="stagebox"><canvas ref={canvas} aria-label="Mappa del cielo visibile: il centro è lo zenit, il bordo l'orizzonte" /></div>
+        <div className="stagebox"><canvas ref={canvas} hidden={aim !== null} aria-label="Mappa del cielo visibile: il centro è lo zenit, il bordo l'orizzonte" />{aim && <Aim space={space} place={place} grant={aim} msg={msg} onLocate={locate} />}</div>
         <aside className="panel skyside">
           <div className="placebar"><select aria-label="Luogo" value={known ? place.name : ''} onChange={(e) => { const p = PLACES.find((q) => q.name === e.target.value); if (p) onPlace(p); }}>{!known && <option value="">{place.name}</option>}{PLACES.map((p) => <option key={p.name}>{p.name}</option>)}</select><button className="btn" onClick={locate}>Dove sono</button></div>
           <details className="flat"><summary>Coordinate: {num(place.lat, 2)}, {num(place.lon, 2)}</summary><div className="placebar"><label>Latitudine <input key={`a${place.lat}`} defaultValue={place.lat} inputMode="decimal" onBlur={(e) => coord('lat', e.target.value)} /></label><label>Longitudine <input key={`o${place.lon}`} defaultValue={place.lon} inputMode="decimal" onBlur={(e) => coord('lon', e.target.value)} /></label></div></details>

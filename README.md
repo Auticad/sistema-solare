@@ -14,7 +14,7 @@ npm install
 npm run dev        # sviluppo, http://localhost:5176
 npm run build      # build di produzione in dist/
 npm run preview    # prova della build, http://localhost:4176
-npm test           # 212 test, in gran parte confronti con JPL Horizons
+npm test           # 222 test, in gran parte confronti con JPL Horizons
 npm run dati       # riscarica comete, passaggi di asteroidi e satelliti
 ```
 
@@ -63,6 +63,14 @@ La voce «Galassie» mostra la Via Lattea in 3D, ricostruita dalle misure: bracc
 «Galassie» aggiunge nove galassie vicine in 3D: Andromeda, Triangolo, Centaurus A, Girandola, Vortice, Sombrero, M87, NGC 1300 e Antenne. Sono ricostruzioni dalle caratteristiche osservate (tipo, dimensioni, inclinazione, bracci, barra, polvere), con la fotografia vera di Hubble accanto (ESA/Hubble, CC BY 4.0). «Mappa» le colloca attorno alla Via Lattea, ciascuna nella sua direzione e alla sua distanza.
 
 ![Le nove galassie ricostruite](docs/img/galassie-vicine.jpg)
+
+## Puntare il telefono verso il cielo
+
+In «Cielo», «Punta il cielo» mostra la porzione di cielo nella direzione in cui guarda il telefono, usando i sensori di orientamento: stelle, pianeti, ISS, sonde e galassie, con un mirino e una freccia verso l'oggetto cercato. Sul computer si trascina. Su iPhone serve concedere il permesso ai sensori; la bussola del telefono può sbagliare di 10-20 gradi e si corregge trascinando di lato.
+
+## Dati aggiornati da soli
+
+I satelliti si aggiornano dall'app (CelesTrak). Comete e passaggi di asteroidi arrivano dal JPL, che non accetta richieste dal browser: li scarica ogni lunedì il flusso `.github/workflows/dati.yml`, che esegue i test e ripubblica il sito. Prima di lavorare in locale: `git pull --rebase`.
 
 ## Proporzioni
 

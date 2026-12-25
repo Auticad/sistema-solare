@@ -46,6 +46,7 @@ export function Help({ onClose }: { onClose: () => void }) {
           <li><b>Eventi</b>: sciami di meteore, eclissi, ombre delle lune su Giove, incontri storici delle sonde e asteroidi in avvicinamento. Tocca una riga per andare nel posto e nel momento giusti.</li>
           <li><b>Confronto</b>: i corpi affiancati nella stessa scala.</li>
           <li><b>Cielo</b>: che cosa si vede dalla tua città, con pianeti, costellazioni e passaggi della ISS. La posizione resta sul dispositivo.</li>
+          <li><b>Punta il cielo</b>, dentro «Cielo»: orienta il telefono e vedi che cosa c'è in quella direzione, con pianeti, sonde e galassie. Se la direzione non torna, trascina di lato per correggere la bussola. Sul computer si trascina.</li>
         </ul>
         <h3>Tastiera</h3>
         <ul>

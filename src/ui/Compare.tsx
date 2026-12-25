@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ASTEROIDS } from '../engine/asteroids';
 import { MOONS } from '../engine/moons';
 import { PLANETS, SUN } from '../engine/planets';
-import { ASTEROID_MAPS, MAPPED, MOON_LOOKS } from '../render/looks';
+import { ASTEROID_MAPS, MAPPED, MOON_LOOKS, webp } from '../render/looks';
 import { bodyMaterial, ringMaterial } from '../render/shaders';
 import { num } from './dates';
 
@@ -27,7 +27,7 @@ export function Compare({ onClose, onGo }: { onClose: () => void; onGo: (id: str
     const c = canvas.current!, box = tags.current!; THREE.ColorManagement.enabled = false;
     const gl = new THREE.WebGLRenderer({ canvas: c, antialias: true }); gl.outputColorSpace = THREE.LinearSRGBColorSpace; gl.setClearColor('#05060a');
     const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(), geo = new THREE.SphereGeometry(1, 128, 80), load = new THREE.TextureLoader(), sun = new THREE.Vector3(-0.45, 0.35, 0.82).normalize();
-    const tex = (n: string) => { const t = load.load(`${import.meta.env.BASE_URL}textures/${n}`, () => { dirty = true; }); t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+    const tex = (n: string) => { const t = load.load(`${import.meta.env.BASE_URL}textures/${webp(n)}`, () => { dirty = true; }); t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
     let dirty = true, dead = false, raf = 0, w = 1, h = 1, last = performance.now();
     // in vista ortografica la camera guarda lungo z: la posizione z non cambia le misure
     const balls = items.map((i) => { const m = new THREE.Mesh(geo, bodyMaterial({ map: tex(i.tex), star: i.id === 'sun', rim: MOON_LOOKS[+i.id.slice(2)]?.rim, ...(i.id === 'earth' ? { night: tex('earth_night.jpg'), clouds: tex('earth_clouds.jpg') } : {}) })); (m.material.uniforms.sun.value as THREE.Vector3).copy(sun); m.position.x = i.x; m.scale.set(i.r, i.polar, i.r); m.rotation.y = -1.6; m.frustumCulled = false; scene.add(m); return m; });

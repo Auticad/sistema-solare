@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Space, SPEEDS } from './render/space';
 import { toJd, toMs } from './engine/time';
 import { nearestPeak, nextPeak, showerOf, SHOWERS } from './engine/showers';
 import { PLACES, type Place } from './engine/sky';
 import { SCALES, load, loadPlace, save, savePlace, type Prefs } from './storage';
 import { Bodies } from './ui/Bodies';
-import { Compare } from './ui/Compare';
 import { Events } from './ui/Events';
 import { Panel, matches, plain, type Row } from './ui/Menu';
 import { eventSections } from './ui/eventList';
@@ -15,9 +14,10 @@ import { PLACED, places } from './data/luoghi';
 import { HEIGHTS } from './engine/heights';
 import { SOURCES } from './engine/tiles';
 import { Tip } from './ui/Tip';
-import { Sky } from './ui/Sky';
-import { Galaxies } from './ui/Galaxies';
 import type { Vec3 } from './engine/math';
+
+// Le viste a tutto schermo si scaricano solo quando si aprono: l'avvio resta leggero.
+const Compare = lazy(() => import('./ui/Compare').then((m) => ({ default: m.Compare }))), Sky = lazy(() => import('./ui/Sky').then((m) => ({ default: m.Sky }))), Galaxies = lazy(() => import('./ui/Galaxies').then((m) => ({ default: m.Galaxies })));
 
 const two = (n: number) => String(n).padStart(2, '0');
 const localInput = (jd: number) => { const d = new Date(toMs(jd)); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`; };
@@ -171,9 +171,11 @@ function Controls({ space }: { space: Space }) {
           <label className="speed"><span>{SPEEDS[space.speed][1]}</span><input type="range" min={0} max={SPEEDS.length - 1} step={1} value={space.speed} aria-label="Velocità del tempo" aria-valuetext={SPEEDS[space.speed][1]} onChange={(e) => space.setSpeed(+e.target.value)} /></label>
         </div>
       </footer>
+      <Suspense fallback={null}>
       {over === 'confronto' && <Compare onClose={() => setOver(null)} onGo={(id) => { setOver(null); space.go(id); }} />}
       {over === 'cielo' && <Sky space={space} place={place} onPlace={setPlace} onClose={() => setOver(null)} />}
       {over === 'galassie' && <Galaxies entry={entry} onClose={() => setOver(null)} onSolar={() => { setOver(null); space.overview(); }} />}
+      </Suspense>
       {toast && <p className="toast" role="status">{toast}</p>}
       {help && <Help onClose={() => setHelp(false)} />}
     </>

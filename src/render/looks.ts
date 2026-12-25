@@ -15,6 +15,8 @@ export const PLUTO: L = { c1: '#7a4e34', c2: '#ead9c3', look: [1.5, 0.12, 0.15, 
 export const DEFAULT_MOON: Record<string, L> = {
   mars: { c1: '#7c6e60', c2: '#9b8b79' }, jupiter: { c1: '#5e554d', c2: '#83786d' }, saturn: { c1: '#77716a', c2: '#a19a91' }, uranus: { c1: '#5b5a5a', c2: '#7d7b7a' }, neptune: { c1: '#565452', c2: '#75726f' }, pluto: { c1: '#a59c94', c2: '#cfc7bf' }, earth: {}
 };
+/** Le mappe sono pubblicate in WebP, piu' leggero: i nomi nel codice restano quelli originali (.jpg, .png). */
+export const webp = (name: string): string => name.replace(/\.(jpg|png)$/, '.webp');
 /** Corpi con una mappa in public/textures/lune. */
 export const MAPPED = new Set([401, 402, 501, 502, 503, 504, 505, 601, 602, 603, 604, 605, 606, 607, 608, 609, 610, 611, 701, 702, 703, 704, 705, 801, 808, 901]);
 export const ASTEROID_MAPS: Record<string, string> = { 1: 'ceres', 4: 'vesta', 101955: 'bennu', 136108: 'haumea', 136199: 'eris' };

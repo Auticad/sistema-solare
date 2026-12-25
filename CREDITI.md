@@ -54,6 +54,10 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - Marte: Mars HRSC and MOLA Blended DEM Global Mosaic v2, 200 m, NASA, ESA, DLR, FU Berlin, USGS, dal servizio pubblico di Esri. Non incluso nel progetto.
 - Lettore LERC 2.0.0 di Esri in `src/vendor/lerc.js`, licenza Apache 2.0.
 
+## Formato delle mappe
+
+Dalla versione 1.9 le mappe in `public/textures/` sono convertite da JPEG e PNG a WebP (qualità 84), senza altre modifiche. I nomi `.jpg` citati in questo file indicano gli stessi contenuti, ora con estensione `.webp`.
+
 ## Galassie e buchi neri
 
 - Bracci della Via Lattea, distanza e velocità del Sole: M. J. Reid e altri, "Trigonometric Parallaxes of High-mass Star-forming Regions: Our View of the Milky Way", The Astrophysical Journal 885, 131 (2019), tabella 2.
