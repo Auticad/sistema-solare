@@ -32,7 +32,7 @@
 <body>
 <main>
 <h1>Sistema solare</h1>
-<p class="sub">Guida del progetto: sistema solare in 3D con proporzioni reali, React + TypeScript + Vite + Three.js, PWA. Versione 1.7 del 25 dicembre 2026.</p>
+<p class="sub">Guida del progetto: sistema solare in 3D con proporzioni reali, React + TypeScript + Vite + Three.js, PWA. Versione 1.8 del 25 dicembre 2026.</p>
 
 <h2>1. Sintesi</h2>
 <p>L'app calcola dove si trovano Sole, pianeti, 460 lune, comete, asteroidi, satelliti artificiali e sonde alla data scelta e li mostra in 3D nella stessa scala, dai 109 metri della ISS alle decine di miliardi di chilometri dell'orbita di Plutone. La base tecnica è quella di Cube-Rubik. Le posizioni vengono da dati JPL e CelesTrak e sono confrontate con JPL Horizons nei test.</p>
@@ -239,12 +239,44 @@
 <p>I test verificano due risultati noti: la luce che passa entro 2,598 raggi viene catturata, e lontano dal buco nero la deviazione è quella prevista da Einstein, entro il 3%. Le dimensioni apparenti calcolate, 54 e 40 milionesimi di secondo d'arco, sono vicine agli anelli misurati (circa 52 e 42).</p>
 <div class="warn"><span class="label">Limiti</span> La simulazione non riproduce M87* o Sgr A* in particolare: i buchi neri veri ruotano e il loro gas è caldo e spesso, non un disco sottile. La qualità si adatta da sola alla scheda grafica. Le foto richiedono internet.</div>
 
-<h2>10. Il nodo delle proporzioni</h2>
+<h2>10. Le novità della versione 1.8</h2>
+<h3>Nove galassie vicine in 3D</h3>
+<p>Nel pannello «Galassie» ci sono ora quattro voci: Via Lattea, Galassie, Mappa, Buchi neri. «Galassie» mostra nove galassie fra le più note, ciascuna da girare e osservare da ogni lato.</p>
+<figure><img src="img/galassie-vicine.jpg" alt="Le nove galassie ricostruite: Andromeda, Triangolo, Centaurus A, Girandola, Vortice, Sombrero, M87, NGC 1300, Antenne"><figcaption>Le nove ricostruzioni, viste con l'inclinazione che hanno dalla Terra.</figcaption></figure>
+<div class="warn"><span class="label">Ricostruzione</span> I modelli non derivano dai pixel delle fotografie. Sono costruiti dalle caratteristiche osservate: tipo, dimensioni, inclinazione, numero e apertura dei bracci, barra, anelli, fasce di polvere, compagne. I singoli punti sono indicativi. La fotografia vera di Hubble è mostrata accanto, con i crediti.</div>
+<table><thead><tr><th>Galassia</th><th>Tipo</th><th>Distanza</th><th>Diametro</th><th>Che cosa mostra il modello</th></tr></thead><tbody>
+<tr><td>Andromeda, M31</td><td>spirale</td><td>2,5 milioni di a.l.</td><td>152.000 a.l.</td><td>anello di stelle giovani, compagne M32 e M110</td></tr>
+<tr><td>Triangolo, M33</td><td>spirale a bracci frammentati</td><td>2,7 milioni</td><td>60.000</td><td>bracci larghi, regione NGC 604</td></tr>
+<tr><td>Centaurus A</td><td>ellittica con fascia di polvere</td><td>11 milioni</td><td>60.000</td><td>fascia deformata con stelle giovani</td></tr>
+<tr><td>Girandola, M101</td><td>spirale di faccia</td><td>23 milioni</td><td>170.000</td><td>bracci asimmetrici</td></tr>
+<tr><td>Vortice, M51</td><td>spirale a due bracci</td><td>25 milioni</td><td>76.000</td><td>compagna NGC 5195 dietro la punta di un braccio</td></tr>
+<tr><td>Sombrero, M104</td><td>spirale quasi di taglio</td><td>30 milioni</td><td>50.000</td><td>rigonfiamento dominante, anello di polvere</td></tr>
+<tr><td>M87</td><td>ellittica gigante</td><td>55 milioni</td><td>120.000</td><td>ammassi globulari, getto di 5000 a.l.</td></tr>
+<tr><td>NGC 1300</td><td>spirale barrata</td><td>60 milioni</td><td>110.000</td><td>barra, bracci dalle sue estremità</td></tr>
+<tr><td>Antenne</td><td>due spirali in collisione</td><td>75 milioni</td><td>360.000 con le code</td><td>due dischi sovrapposti, code di marea</td></tr>
+</tbody></table>
+<p>Le distanze di Centaurus A, Girandola, Vortice, Sombrero, M87, NGC 1300 e Antenne sono quelle delle schede ESA/Hubble delle fotografie usate, arrotondate. I diametri di Sombrero e M87 vengono dalle stesse schede.</p>
+<div class="warn"><span class="label">Da ricontrollare</span> Sono valori correnti in letteratura, non riletti su una fonte in questa sessione: le distanze di Andromeda e Triangolo, i diametri delle altre sette galassie, le inclinazioni, le coordinate celesti. Le distanze delle galassie hanno comunque un'incertezza del 10-20 per cento: per le Antenne le stime vanno da 45 a 75 milioni di anni luce.</div>
+<p>Ogni modello è composto da pochi elementi riutilizzabili. Un braccio, per esempio, è una spirale logaritmica:</p>
+<pre><code><span class="cm">// theta: angolo lungo il braccio; pitch: apertura della spirale</span>
+<span class="va">R</span> = <span class="va">Rin</span> * <span class="fn">exp</span>(<span class="fn">tan</span>(<span class="va">pitch</span>) * <span class="va">theta</span>);</code></pre>
+<p>Sulla cresta stanno le stelle giovani azzurre, attorno quelle più vecchie, sul bordo interno la polvere, sparse le nubi rosate di idrogeno. Gli altri elementi sono disco, sferoide, barra, anello, coda di marea.</p>
+<h3>La mappa delle distanze</h3>
+<p>«Mappa» mette la Via Lattea al centro e ogni galassia nella sua direzione vera e alla sua distanza. L'asta collega la galassia al piano della Via Lattea; i cerchi segnano 2,5, 10, 25, 50 e 75 milioni di anni luce. Un clic sul nome, o sull'elenco, porta alla galassia.</p>
+<figure><img src="img/mappa-galassie.jpg" alt="Mappa 3D: la Via Lattea al centro e le galassie alla loro distanza"><figcaption>Distanze in scala. Le galassie sono ingrandite, altrimenti sarebbero punti.</figcaption></figure>
+<ul>
+<li><strong>In scala</strong>: direzioni e distanze.</li>
+<li><strong>Non in scala</strong>: la grandezza delle galassie, ingrandite fino a 110 volte (al massimo 11 nel Gruppo Locale, per non coprire le vicine). Il valore è scritto sullo schermo.</li>
+<li><strong>Convenzionale</strong>: l'orientamento del disco attorno alla linea di vista. L'inclinazione vista dal Sole è invece quella vera.</li>
+</ul>
+<p>Da M87 un pulsante porta al suo buco nero, quello della fotografia del 2019.</p>
+
+<h2>11. Il nodo delle proporzioni</h2>
 <p>In scala vera il sistema solare è quasi vuoto. Se il Sole fosse un pallone di 22 cm, la Terra sarebbe una sferetta di 2 mm a circa 24 metri. Una vista che comprenda entrambi non può mostrare la Terra: sarebbe molto più piccola di un pixel.</p>
 <p>Le app didattiche di solito gonfiano i pianeti e accorciano le distanze, e così perdono le proporzioni. Qui la scala resta vera e a cambiare è il segnale: un puntino di dimensione fissa indica il corpo da lontano e sparisce quando la sfera reale diventa più grande.</p>
 <div class="warn"><span class="label">Ingrandimento</span> Con × 10 e × 50 crescono della stessa misura tutti i corpi e le orbite delle lune attorno al loro pianeta. I rapporti fra i corpi restano reali, le distanze dal Sole pure; non resta reale il rapporto fra dimensioni e distanze dal Sole. Le lune più lontane si nascondono, perché finirebbero fra le orbite di altri pianeti.</div>
 
-<h2>11. Avvio</h2>
+<h2>12. Avvio</h2>
 <h3>Sul PC</h3>
 <p>Doppio clic su <code>Sistema-Solare.bat</code>. La prima volta installa le dipendenze (serve la rete), poi compila e apre <code>http://localhost:4176</code>. Da terminale:</p>
 <pre><code><span class="kw">cd</span> C:\dev\sistema-solare
@@ -252,13 +284,13 @@
 <span class="kw">npm</span> run dev        <span class="cm"># sviluppo, porta 5176</span>
 <span class="kw">npm</span> run build      <span class="cm"># build in dist/</span>
 <span class="kw">npm</span> run preview    <span class="cm"># prova della build, porta 4176</span>
-<span class="kw">npm</span> test           <span class="cm"># 208 test</span>
+<span class="kw">npm</span> test           <span class="cm"># 212 test</span>
 <span class="kw">npm</span> run dati       <span class="cm"># riscarica comete, passaggi di asteroidi e satelliti</span></code></pre>
 <p>Le porte sono diverse da quelle di Cube-Rubik (5175 e 4175): le due app possono restare aperte insieme.</p>
 <h3>Sull'iPhone</h3>
-<p>Serve la pubblicazione su GitHub Pages (sezione 16). Poi: Safari, Condividi, Aggiungi alla schermata Home.</p>
+<p>Serve la pubblicazione su GitHub Pages (sezione 17). Poi: Safari, Condividi, Aggiungi alla schermata Home.</p>
 
-<h2>12. Comandi</h2>
+<h2>13. Comandi</h2>
 <table>
 <thead><tr><th>Azione</th><th>Mouse o dito</th><th>Tastiera</th></tr></thead>
 <tbody>
@@ -273,7 +305,7 @@
 <p>Avvicinandosi a un corpo il tempo rallenta da solo: a un giorno al secondo la Terra farebbe un giro ogni secondo. I corpi che farebbero più di un quinto di giro per fotogramma vengono nascosti, altrimenti sembrerebbero saltare a caso.</p>
 <figure><img src="img/terra.jpg" alt="La Terra con i satelliti artificiali"><figcaption>La Terra il 22 dicembre 2026 alle 17:13: il Sole è sopra il Sud America, in Africa è sera.</figcaption></figure>
 
-<h2>13. Come si calcolano le posizioni</h2>
+<h2>14. Come si calcolano le posizioni</h2>
 <h3>Pianeti</h3>
 <p>Sei numeri descrivono un'orbita: semiasse, eccentricità, inclinazione, nodo, perielio e punto di partenza. JPL li pubblica con la loro variazione per secolo, validi dal 1800 al 2050. Dal tempo si ricava l'anomalia media M, poi l'anomalia eccentrica E risolvendo l'equazione di Keplero con il metodo di Newton:</p>
 <pre><code><span class="cm">// M = E - e · sin E, risolta per E</span>
@@ -308,7 +340,7 @@
 </table>
 <div class="warn"><span class="label">Limite</span> Fuori dal periodo 2024-2030 cresce lo scarto delle lune, escluse la Luna e le quattro galileiane. Gli altri asteroidi seguono un'orbita ellittica fissa: dopo qualche anno la posizione è indicativa. Per osservare un'eclissi vanno usate le previsioni ufficiali e un filtro solare certificato.</div>
 
-<h2>14. Come si disegna una scala così ampia</h2>
+<h2>15. Come si disegna una scala così ampia</h2>
 <ul>
 <li><b>Camera all'origine.</b> Le posizioni sono in chilometri a doppia precisione; prima di passarle alla scheda grafica si sottrae la posizione della camera. Senza questo passaggio la ISS, a 150 milioni di km dal Sole, tremerebbe di chilometri.</li>
 <li><b>Profondità logaritmica.</b> Permette di avere nella stessa scena un pannello solare a 100 metri e Nettuno a 4,5 miliardi di km.</li>
@@ -318,7 +350,7 @@
 <figure><img src="img/saturno.jpg" alt="Saturno con gli anelli"><figcaption>A dicembre 2026 il Sole illumina la faccia sud degli anelli: la camera si mette da quel lato.</figcaption></figure>
 <figure><img src="img/iss.jpg" alt="La ISS"><figcaption>La ISS in scala reale, orientata secondo il verso del moto.</figcaption></figure>
 
-<h2>15. Aggiornare i dati</h2>
+<h2>16. Aggiornare i dati</h2>
 <table>
 <thead><tr><th>Dati</th><th>Come si aggiornano</th><th>Perché</th></tr></thead>
 <tbody>
@@ -331,25 +363,25 @@
 </table>
 <p>Per le comete basta un aggiornamento ogni qualche mese, o quando se ne scopre una interessante. CelesTrak chiede di non riscaricare lo stesso gruppo più di una volta ogni due ore: l'app rispetta il limite, il comando va usato con lo stesso criterio.</p>
 
-<h2>16. PWA e GitHub Pages</h2>
+<h2>17. PWA e GitHub Pages</h2>
 <p>Dopo la prima apertura l'app funziona senza rete, texture comprese (circa 6 MB in tutto). Per pubblicarla:</p>
 <ol>
 <li>Il repository <code>Auticad/sistema-solare</code> esiste già. Inviare la versione nuova:
 <pre><code><span class="kw">cd</span> C:\dev\sistema-solare
 <span class="kw">npm</span> install
 <span class="kw">git</span> add .
-<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Sistema solare 1.7"</span>
+<span class="kw">git</span> commit <span class="fl">-m</span> <span class="st">"Sistema solare 1.8"</span>
 <span class="kw">git</span> push</code></pre></li>
 <li>In Settings, Pages, la sorgente deve essere GitHub Actions.</li>
 </ol>
 <p>Se il repository ha un altro nome, va cambiata la base in <code>vite.config.ts</code>. A ogni nuova versione si aumenta il numero di <code>CACHE</code> in <code>public/sw.js</code>.</p>
 <div class="warn"><span class="label">Licenze</span> Le mappe dei pianeti sono di Solar System Scope e molte di quelle delle lune degli autori di Stellarium, CC BY 4.0; quella di Callisto è CC BY-SA. La citazione nel README, in CREDITI.md e nell'aiuto dell'app deve restare.</div>
 
-<h2>17. Struttura del codice</h2>
+<h2>18. Struttura del codice</h2>
 <table>
 <thead><tr><th>Cartella</th><th>Contenuto</th></tr></thead>
 <tbody>
-<tr><td><code>src/engine/</code></td><td>calcolo puro, senza grafica: <code>planets.ts</code>, <code>moons.ts</code>, <code>comets.ts</code>, <code>satellites.ts</code>, <code>asteroids.ts</code>, <code>events.ts</code> (eclissi), <code>showers.ts</code> (sciami), <code>probes.ts</code> (sonde), <code>sky.ts</code>, <code>precise.ts</code>, <code>time.ts</code>, <code>math.ts</code></td></tr>
+<tr><td><code>src/engine/</code></td><td>calcolo puro, senza grafica: <code>milkyway.ts</code>, <code>galaxies.ts</code>, <code>blackhole.ts</code>, <code>planets.ts</code>, <code>moons.ts</code>, <code>comets.ts</code>, <code>satellites.ts</code>, <code>asteroids.ts</code>, <code>events.ts</code> (eclissi), <code>showers.ts</code> (sciami), <code>probes.ts</code> (sonde), <code>sky.ts</code>, <code>precise.ts</code>, <code>time.ts</code>, <code>math.ts</code></td></tr>
 <tr><td><code>src/data/</code></td><td>lune, comete, asteroidi, satelliti, sonde, stelle e costellazioni in JSON</td></tr>
 <tr><td><code>src/render/</code></td><td><code>space.ts</code> (scena, camera, nomi, scheda), shader, aspetto delle lune, modelli dei satelliti</td></tr>
 <tr><td><code>src/ui/</code></td><td>menu e ricerca, corpi, eventi, confronto, cielo, sciami e aiuto</td></tr>
@@ -358,10 +390,10 @@
 </tbody>
 </table>
 
-<h2>18. Verifiche eseguite</h2>
+<h2>19. Verifiche eseguite</h2>
 <ul>
-<li>208 test, in gran parte confronti con le posizioni di Horizons salvate in <code>tests/horizons.json</code>.</li>
-<li>112 prove nel browser: galassie, buchi neri, rilievo, superfici, traiettorie, menu, ricerca, sonde, sciami, eclissi, Apophis, Perseidi, cielo, confronto, tempo, scelta dei corpi, ricerca, trascinamento, zoom, ingrandimento, preferenze, salto di data, uso senza rete, telefono in verticale e in orizzontale.</li>
+<li>212 test, in gran parte confronti con le posizioni di Horizons salvate in <code>tests/horizons.json</code>.</li>
+<li>122 prove nel browser: galassie vicine, mappa, Via Lattea, buchi neri, rilievo, superfici, traiettorie, menu, ricerca, sonde, sciami, eclissi, Apophis, Perseidi, cielo, confronto, tempo, scelta dei corpi, ricerca, trascinamento, zoom, ingrandimento, preferenze, salto di data, uso senza rete, telefono in verticale e in orizzontale.</li>
 <li>Il punto sorvolato dalla ISS coincide con quello calcolato da <code>satellite.js</code>; a mezzogiorno UTC il Sole è sul meridiano di Greenwich.</li>
 <li>L'eclissi del 2 agosto 2027 ha il massimo alle 10:06 UTC a 25,5 N 33,2 E.</li>
 <li>Voyager 1 a un giorno luce dalla Terra il 18 novembre 2026 alle 10:16:07 UTC, come comunicato da NASA: scarto sotto un secondo luce.</li>
@@ -370,10 +402,11 @@
 </ul>
 <div class="warn"><span class="label">Non verificato</span> La fluidità su una scheda grafica reale e su iPhone, e la posizione del dispositivo su un telefono vero. La parte nuova di <code>npm run dati</code>, i passaggi degli asteroidi, è provata solo sulla risposta JPL già scaricata.</div>
 
-<h2>19. Possibili passi successivi</h2>
+<h2>20. Possibili passi successivi</h2>
 <table>
 <thead><tr><th>Miglioramento</th><th>Che cosa aggiunge</th><th>Impegno</th></tr></thead>
 <tbody>
+<tr><td>Altre galassie e ammassi</td><td>Le galassie del Gruppo Locale e l'ammasso della Vergine sulla mappa, con distanze da un catalogo.</td><td>medio</td></tr>
 <tr><td>Quando partire per Marte</td><td>Le finestre di lancio e la rotta di trasferimento fra due pianeti scelti, con lo stesso calcolo usato per le sonde.</td><td>medio</td></tr>
 <tr><td>Percorso delle eclissi</td><td>La fascia di totalità disegnata sulla Terra e gli orari di inizio e fine per la città scelta.</td><td>medio</td></tr>
 <tr><td>Aggiornamento automatico</td><td>Un flusso GitHub Actions settimanale che riscarica le comete e ripubblica il sito.</td><td>basso</td></tr>

@@ -32,6 +32,8 @@ export function Help({ onClose }: { onClose: () => void }) {
           <li>«Galassie» apre la Via Lattea in 3D. Ci arrivi anche dal sistema solare: continua ad allontanarti con la rotella oltre il limite.</li>
           <li>La Via Lattea è ricostruita dalle misure: nessuno l'ha mai fotografata da fuori. I bracci vicini seguono distanze misurate, il lato oltre il centro è prolungato.</li>
           <li>«Buchi neri» mostra le due fotografie vere, di Sagittarius A* e M87*, e una simulazione in cui girare attorno a un buco nero con il suo disco di gas.</li>
+          <li>«Galassie», dentro il pannello, mostra nove galassie vicine da girare in 3D. Sono ricostruzioni dalle caratteristiche osservate; la foto vera di Hubble è accanto.</li>
+          <li>«Mappa» mette la Via Lattea al centro e le galassie alla loro distanza. Le distanze sono in scala, le galassie sono ingrandite. Tocca un nome per visitarla.</li>
           <li>Per tornare: «Sistema solare» in alto, oppure avvicinati al Sole fino in fondo.</li>
         </ul>
         <h3>Trovare qualcosa</h3>

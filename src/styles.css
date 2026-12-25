@@ -108,3 +108,7 @@ dialog { border: 1px solid var(--line); border-radius: 14px; background: #12141b
 .gside > * { flex: none; } .scale { aspect-ratio: 3 / 2; max-height: none; }
 @media (max-width: 599px) { header .btn:not(.minor) { padding: 0 5px; font-size: 13.5px; } }
 @media (max-width: 1159px) { header .btn .long { display: none; } }
+.seg.four button { padding: 0 6px; font-size: 13.5px; } .gside .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .gside .chips .btn { padding: 0 4px; font-size: 13.5px; min-width: 0; } .gside .chips .btn[aria-pressed='true'] { border-color: var(--sun); color: var(--sun); }
+.gname { margin: 4px 0 0; font-size: 17px; } .gname span { color: var(--soft); font-weight: 400; font-size: 13px; margin-left: 6px; } .gside dd { max-width: 62%; }
+.far { list-style: none; margin: 0; padding: 0; } .far button { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 7px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; } .far button span + span { color: var(--soft); white-space: nowrap; }
+@media (hover: hover) { .far button:hover { color: var(--sun); } } .tag.gal.vai { pointer-events: auto; cursor: pointer; }

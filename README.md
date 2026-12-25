@@ -14,7 +14,7 @@ npm install
 npm run dev        # sviluppo, http://localhost:5176
 npm run build      # build di produzione in dist/
 npm run preview    # prova della build, http://localhost:4176
-npm test           # 208 test, in gran parte confronti con JPL Horizons
+npm test           # 212 test, in gran parte confronti con JPL Horizons
 npm run dati       # riscarica comete, passaggi di asteroidi e satelliti
 ```
 
@@ -59,6 +59,10 @@ Le altezze sono quelle misurate dalle sonde (LOLA per la Luna, MOLA e HRSC per M
 La voce «Galassie» mostra la Via Lattea in 3D, ricostruita dalle misure: bracci dalle distanze di Reid e altri (2019), Sole a 26.600 anni luce dal centro. Ci si arriva anche allontanandosi dal sistema solare oltre il limite. «Buchi neri» affianca le fotografie vere di Sagittarius A* e M87* (EHT Collaboration, CC BY 4.0) a una simulazione della luce piegata dalla gravità.
 
 ![La Via Lattea ricostruita](docs/img/galassia.jpg)
+
+«Galassie» aggiunge nove galassie vicine in 3D: Andromeda, Triangolo, Centaurus A, Girandola, Vortice, Sombrero, M87, NGC 1300 e Antenne. Sono ricostruzioni dalle caratteristiche osservate (tipo, dimensioni, inclinazione, bracci, barra, polvere), con la fotografia vera di Hubble accanto (ESA/Hubble, CC BY 4.0). «Mappa» le colloca attorno alla Via Lattea, ciascuna nella sua direzione e alla sua distanza.
+
+![Le nove galassie ricostruite](docs/img/galassie-vicine.jpg)
 
 ## Proporzioni
 

@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { GalaxyView, type ViewName } from '../render/galaxy';
 import { GALACTIC_YEAR, KPC, R0, SUN_SPEED } from '../engine/milkyway';
 import { HOLES, facts, type Hole } from '../engine/blackhole';
+import { GALAXIES, galaxy, photoOf } from '../engine/galaxies';
 import type { Vec3 } from '../engine/math';
 
 const n = (v: number, d = 0) => v.toLocaleString('it-IT', { maximumFractionDigits: d, minimumFractionDigits: d });
-const span = (ly: number) => (ly >= 1e6 ? `${n(ly / 1e6, 1)} milioni di anni luce` : ly >= 100000 ? `${n(Math.round(ly / 1000) * 1000)} anni luce` : ly >= 1000 ? `${n(Math.round(ly / 100) * 100)} anni luce` : `${n(Math.round(ly / 10) * 10)} anni luce`);
+const span = (ly: number) => (ly >= 1e6 ? `${(ly / 1e6).toLocaleString('it-IT', { maximumFractionDigits: 1 })} milioni di anni luce` : ly >= 100000 ? `${n(Math.round(ly / 1000) * 1000)} anni luce` : ly >= 1000 ? `${n(Math.round(ly / 100) * 100)} anni luce` : `${n(Math.round(ly / 10) * 10)} anni luce`);
 const mass = (m: number) => (m >= 1e9 ? `${n(m / 1e9, 1)} miliardi di Soli` : `${n(m / 1e6, 1)} milioni di Soli`);
 
 /** Disegno in scala: orizzonte e ombra del buco nero accanto a orbite note del sistema solare. Misure in unita' astronomiche. */
@@ -24,7 +25,7 @@ function Scale({ h }: { h: Hole }) {
 
 export function Galaxies({ entry, onClose, onSolar }: { entry: Vec3 | null; onClose: () => void; onSolar: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null), tags = useRef<HTMLDivElement>(null), side = useRef<HTMLElement>(null), [view, setView] = useState<GalaxyView | null>(null), [, tick] = useState(0);
-  const wide = matchMedia('(min-width: 1000px)').matches, [data, setData] = useState(wide), [hole, setHole] = useState<Hole['id']>('sgra'), [lost, setLost] = useState(false), [toast, setToast] = useState('');
+  const wide = matchMedia('(min-width: 1000px)').matches, [data, setData] = useState(wide), [hole, setHole] = useState<Hole['id']>('sgra'), [lost, setLost] = useState(false), [lostPic, setLostPic] = useState(''), [toast, setToast] = useState('');
   const solar = useRef(onSolar); solar.current = onSolar;
   useEffect(() => {
     const c = canvas.current!, v = new GalaxyView(c, tags.current!, entry); v.onSolar = () => solar.current();
@@ -37,7 +38,7 @@ export function Galaxies({ entry, onClose, onSolar }: { entry: Vec3 | null; onCl
   useEffect(() => {
     if (!view) return; const fit = () => { const s = canvas.current!.parentElement!.getBoundingClientRect(), p = side.current?.getBoundingClientRect(); if (!p) return; if (wide) view.setFree(0, 0, p.left - s.left, s.height); else view.setFree(0, 0, s.width, Math.max(s.height * 0.35, p.top - s.top)); };
     fit(); window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit);
-  }, [view, view?.mode, data, hole, wide]);
+  }, [view, view?.mode, view?.galaxy, data, hole, wide]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, select') || e.ctrlKey || e.metaKey || e.altKey) return; const act: Record<string, () => void> = { Escape: onClose, ArrowLeft: () => view?.nudge(0.09, 0), ArrowRight: () => view?.nudge(-0.09, 0), ArrowUp: () => view?.nudge(0, 0.07), ArrowDown: () => view?.nudge(0, -0.07), '+': () => view?.zoom(0.8), '-': () => view?.zoom(1.25) };
@@ -45,16 +46,47 @@ export function Galaxies({ entry, onClose, onSolar }: { entry: Vec3 | null; onCl
     };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [onClose, view]);
-  const h = HOLES.find((x) => x.id === hole)!, f = facts(h), buco = view?.mode === 'buco';
+  const h = HOLES.find((x) => x.id === hole)!, f = facts(h), mode = view?.mode ?? 'via', buco = mode === 'buco', g = galaxy(view?.galaxy ?? GALAXIES[0].id), pic = photoOf(g);
+  const title = { via: 'Via Lattea', galassia: 'Galassie vicine', mappa: 'Mappa delle distanze', buco: 'Buchi neri' }[mode], far = [...GALAXIES].sort((a, b) => a.dist - b.dist);
   return (
     <div className="full galaxies" role="dialog" aria-label="Galassie">
       <div className="fullbar"><h2>Galassie</h2><button className="btn" onClick={onClose}>Sistema solare</button></div>
       <div className="stagebox">
-        <canvas ref={canvas} aria-label={buco ? `Simulazione di un buco nero come ${h.name}` : 'Vista 3D della Via Lattea'} /><div ref={tags} className="tags" />
+        <canvas ref={canvas} aria-label={buco ? `Simulazione di un buco nero come ${h.name}` : mode === 'galassia' ? `Ricostruzione 3D della galassia ${g.name}` : mode === 'mappa' ? 'Mappa 3D delle galassie vicine' : 'Vista 3D della Via Lattea'} /><div ref={tags} className="tags" />
         {buco && <p className="stagenote">Simulazione, non una fotografia</p>}
-        {view && <section ref={side} className="panel gside" aria-label={buco ? 'Buchi neri' : 'Via Lattea'}>
-          <div className="seg" role="group" aria-label="Che cosa guardare"><button aria-pressed={!buco} onClick={() => view.setMode('via')}>Via Lattea</button><button aria-pressed={buco} onClick={() => view.setMode('buco')}>Buchi neri</button></div>
-          {!buco ? <>
+        {mode === 'galassia' && <p className="stagenote">Ricostruzione, non una fotografia</p>}
+        {mode === 'mappa' && view && <p className="stagenote">Distanze in scala. Galassie ingrandite fino a {n(Math.round(view.mag))} volte</p>}
+        {view && <section ref={side} className="panel gside" aria-label={title}>
+          <div className="seg four" role="group" aria-label="Che cosa guardare">{([['via', 'Via Lattea'], ['galassia', 'Galassie'], ['mappa', 'Mappa'], ['buco', 'Buchi neri']] as const).map(([m, l]) => <button key={m} aria-pressed={mode === m} onClick={() => view.setMode(m)}>{l}</button>)}</div>
+          {mode === 'galassia' ? <>
+            <div className="chips" role="group" aria-label="Quale galassia">{GALAXIES.map((x) => <button key={x.id} className="btn" aria-pressed={g.id === x.id} onClick={() => view.show(x.id)}>{x.name}</button>)}</div>
+            <p className="legend">Punti di vista</p>
+            <div className="group views">{([['terra', g.tilt === null ? 'Insieme' : 'Come dalla Terra'], ['alto', "Dall'alto"], ['taglio', 'Di taglio']] as [ViewName, string][]).map(([v, l]) => <button key={v} className="btn" onClick={() => view.look(v)}>{l}</button>)}</div>
+            <div className="checks">{([['names', 'Nomi'], ['dust', 'Polvere']] as const).map(([k, l]) => <label key={k} className="check"><input type="checkbox" checked={view[k]} onChange={(e) => view.set({ [k]: e.target.checked })} />{l}</label>)}</div>
+            {g.id === 'm87' && <div className="group"><button className="btn main" onClick={() => { setHole('m87'); setLost(false); view.setMode('buco'); }}>Guarda il suo buco nero</button></div>}
+            {!wide && <div className="group"><button className="btn" aria-expanded={data} onClick={() => setData(!data)}>Dati e foto</button></div>}
+            {data && <>
+              <h3 className="gname">{g.name} <span>{g.catalog === g.name ? '' : g.catalog}</span></h3>
+              <dl>
+                <div><dt>Tipo</dt><dd>{g.kind}</dd></div>
+                <div><dt>Costellazione</dt><dd>{g.where}</dd></div>
+                <div><dt>Distanza</dt><dd>circa {span(g.dist)}</dd></div>
+                <div><dt>{g.id === 'antenne' ? 'Estensione con le code' : 'Diametro'}</dt><dd>circa {span(g.size)}</dd></div>
+                {g.tilt !== null && <div><dt>Inclinazione vista da qui</dt><dd>{g.tilt}° {g.tilt < 30 ? '(quasi di faccia)' : g.tilt > 70 ? '(quasi di taglio)' : ''}</dd></div>}
+              </dl>
+              <p className="small">{g.about}</p>
+              <figure className="photo">
+                {lostPic === g.id ? <p className="small">La foto vera si scarica da internet: ora non è raggiungibile.</p> : <img key={g.id} src={pic.src} alt={`Fotografia della galassia ${g.name} ripresa dal telescopio Hubble`} loading="lazy" onError={() => setLostPic(g.id)} />}
+                <figcaption>Foto vera, telescopio Hubble: {g.shows}. Crediti: <a href={pic.page} target="_blank" rel="noreferrer">{g.credit}</a>, CC BY 4.0</figcaption>
+              </figure>
+              <p className="small">Il modello 3D è una ricostruzione: tipo, dimensioni, inclinazione e struttura seguono le osservazioni, i singoli punti sono indicativi. Girandolo vedi la galassia da lati che dalla Terra non si possono osservare.</p>
+            </>}
+          </> : mode === 'mappa' ? <>
+            <p className="legend">Punti di vista</p>
+            <div className="group views">{([['insieme', 'Insieme'], ['alto', "Dall'alto"], ['locale', 'Gruppo Locale']] as [ViewName, string][]).map(([v, l]) => <button key={v} className="btn" onClick={() => view.look(v)}>{l}</button>)}</div>
+            <ul className="far">{far.map((x) => <li key={x.id}><button onClick={() => view.show(x.id)}><span>{x.name}</span><span>{span(x.dist)}</span></button></li>)}</ul>
+            <p className="small">La Via Lattea è al centro. Ogni galassia sta nella sua direzione e alla sua distanza; l'asta la collega al piano della Via Lattea e i cerchi segnano 2,5, 10, 25, 50 e 75 milioni di anni luce. Le distanze hanno un'incertezza del 10-20 per cento. Tocca un nome per visitare la galassia.</p>
+          </> : !buco ? <>
             <p className="legend">Punti di vista</p>
             <div className="group views">{([['insieme', 'Insieme'], ['alto', "Dall'alto"], ['taglio', 'Di taglio'], ['centro', 'Centro'], ['sole', 'Dal Sole']] as [ViewName, string][]).map(([v, l]) => <button key={v} className="btn" onClick={() => view.look(v)}>{l}</button>)}</div>
             {view.nearSun && <div className="group"><button className="btn main" onClick={onSolar}>Entra nel sistema solare</button></div>}

@@ -60,3 +60,15 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 - Incurvatura del disco: legge di potenza da X. Chen e altri, Nature Astronomy 3, 320 (2019). Valori ripresi a memoria, da ricontrollare. Lo stesso vale per barra centrale e Nubi di Magellano.
 - Fotografie di Sagittarius A* e M87*: EHT Collaboration, dal sito dell'ESO (eso2208-eht-mwa, eso1907a), licenza CC BY 4.0. Caricate durante l'uso, non incluse nel progetto e non modificate.
 - La simulazione del buco nero è calcolata dall'app. Non è una fotografia.
+- Fotografie delle nove galassie: archivio ESA/Hubble (esahubble.org), licenza CC BY 4.0. Caricate durante l'uso, non incluse nel progetto e non modificate. Crediti, come indicati nelle schede:
+  - Andromeda (heic1502a): NASA, ESA, J. Dalcanton, B. F. Williams, L. C. Johnson (University of Washington), the PHAT team, R. Gendler
+  - Triangolo (heic1901a): NASA, ESA, M. Durbin, J. Dalcanton, B. F. Williams (University of Washington)
+  - Centaurus A (heic1110a): NASA, ESA, the Hubble Heritage (STScI/AURA)-ESA/Hubble Collaboration; R. O'Connell (University of Virginia), WFC3 Scientific Oversight Committee
+  - Girandola (heic0602a): ESA e NASA; K. D. Kuntz (GSFC), F. Bresolin (University of Hawaii), J. Trauger (JPL), J. Mould (NOAO), Y.-H. Chu (University of Illinois)
+  - Vortice (heic0506a): NASA, ESA, S. Beckwith (STScI), The Hubble Heritage Team (STScI/AURA)
+  - Sombrero (opo0328a): NASA/ESA, The Hubble Heritage Team (STScI/AURA)
+  - M87 (heic0815f): NASA, ESA, the Hubble Heritage Team (STScI/AURA); P. Cote (Herzberg Institute of Astrophysics), E. Baltz (Stanford University)
+  - NGC 1300 (opo0501a): NASA, ESA, The Hubble Heritage Team (STScI/AURA)
+  - Antenne (heic0615a): NASA, ESA, the Hubble Heritage Team (STScI/AURA)-ESA/Hubble Collaboration; B. Whitmore (STScI)
+- Modelli 3D delle galassie: ricostruzioni calcolate dall'app, non derivate dai pixel delle fotografie.
+- Distanze di Centaurus A, Girandola, Vortice, Sombrero, M87, NGC 1300 e Antenne, e diametri di Sombrero e M87: schede ESA/Hubble delle stesse immagini, arrotondate. Distanze di Andromeda e Triangolo, altri diametri, inclinazioni e coordinate: valori correnti in letteratura ripresi a memoria, da ricontrollare.

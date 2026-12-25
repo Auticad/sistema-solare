@@ -51,8 +51,8 @@ export function rng(seed: number) { let s = seed >>> 0; const u = () => { s = (s
 
 /** Punti luminosi: posizione (kpc), colore e peso, misura in kpc. Sette numeri per punto: x y z r g b a, piu' la misura a parte. */
 export interface Cloud { n: number; data: Float32Array; size: Float32Array }
-function bag(max: number) { const data = new Float32Array(max * 7), size = new Float32Array(max); let n = 0; return { put(p: Vec3, c: readonly [number, number, number], a: number, s: number) { if (n >= max) return; data.set([p[0], p[1], p[2], c[0], c[1], c[2], a], n * 7); size[n++] = s; }, done: (): Cloud => ({ n, data: data.subarray(0, n * 7), size: size.subarray(0, n) }) }; }
-const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function bag(max: number) { const data = new Float32Array(max * 7), size = new Float32Array(max); let n = 0; return { put(p: Vec3, c: readonly [number, number, number], a: number, s: number) { if (n >= max) return; data.set([p[0], p[1], p[2], c[0], c[1], c[2], a], n * 7); size[n++] = s; }, done: (): Cloud => ({ n, data: data.subarray(0, n * 7), size: size.subarray(0, n) }) }; }
+export const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Punti lungo un braccio, scelti in proporzione alla lunghezza e alla luminosita'. */
 function alongArm(a: Arm, r: ReturnType<typeof rng>, count: number, each: (beta: number, R: number) => void) {
   const K = 600, b0 = a.knots[0][0], b1 = a.knots[a.knots.length - 1][0], cdf = new Float64Array(K + 1);
@@ -89,7 +89,7 @@ export function build(amount = 1, seed = 7): { stars: Cloud; dust: Cloud } {
   return { stars: stars.done(), dust: dust.done() };
 }
 /** Nomi da mostrare: posizione in kpc, importanza (prima i piu' importanti), distanze di vista in anni luce entro cui compaiono. */
-export interface Mark { id: string; name: string; at: Vec3; rank: number; from: number; to: number }
+export interface Mark { id: string; name: string; at: Vec3; rank: number; from: number; to: number; /** dove porta un clic: una galassia, o 'via' */ go?: string; /** nome sotto il punto, non sopra */ below?: boolean }
 export const MARKS: Mark[] = [
   { id: 'sole', name: 'Sole: sei qui', at: SUN, rank: 0, from: 0, to: 1e9 },
   { id: 'centro', name: 'Centro galattico, Sgr A*', at: [0, 0, 0], rank: 1, from: 0, to: 1e9 },
